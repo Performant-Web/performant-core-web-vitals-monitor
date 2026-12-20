@@ -29,6 +29,8 @@ final class Plugin {
 		self::$booted = true;
 
 		Lifecycle::maybe_upgrade();
+		add_action( 'wp_initialize_site', array( Lifecycle::class, 'initialize_site' ), 11 );
+		add_action( 'wp_uninitialize_site', array( Lifecycle::class, 'uninitialize_site' ) );
 
 		/**
 		 * Fires once the plugin has booted.
