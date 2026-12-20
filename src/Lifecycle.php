@@ -8,6 +8,7 @@
 namespace Performant\CoreWebVitalsMonitor;
 
 use Performant\CoreWebVitalsMonitor\Core\Events;
+use Performant\CoreWebVitalsMonitor\Core\Jobs;
 
 /**
  * Sets one site up, and removes it again on uninstall (SPEC §9, §11, §14).
@@ -59,6 +60,7 @@ final class Lifecycle {
 		'perfvitals_crux_origin',
 		'perfvitals_crux_pages',
 		'perfvitals_keep_data',
+		'perfvitals_jobs',
 	);
 
 	/**
@@ -72,6 +74,27 @@ final class Lifecycle {
 			return;
 		}
 		self::install();
+	}
+
+	/**
+	 * Plugin deactivation: remove every job's schedule. Keeps every option and table (SPEC §14).
+	 */
+	public static function deactivate(): void {
+		self::unschedule_everything();
+	}
+
+	/**
+	 * Remove every job's schedule and any other event of ours.
+	 */
+	private static function unschedule_everything(): void {
+		Jobs::unschedule_all();
+		foreach ( (array) _get_cron_array() as $hooks ) {
+			foreach ( array_keys( (array) $hooks ) as $hook ) {
+				if ( 0 === strpos( (string) $hook, 'perfvitals_' ) ) {
+					wp_clear_scheduled_hook( $hook );
+				}
+			}
+		}
 	}
 
 	/**
@@ -124,16 +147,13 @@ final class Lifecycle {
 		global $wpdb;
 		$keep = (bool) get_option( 'perfvitals_keep_data', false );
 
-		foreach ( (array) _get_cron_array() as $hooks ) {
-			foreach ( array_keys( (array) $hooks ) as $hook ) {
-				if ( 0 === strpos( (string) $hook, 'perfvitals_' ) ) {
-					wp_clear_scheduled_hook( $hook );
-				}
-			}
-		}
+		self::unschedule_everything();
 
 		foreach ( self::OPTIONS as $option ) {
 			delete_option( $option );
+		}
+		foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( Jobs::LOCK_PREFIX ) . '%' ) ) as $lock ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			delete_option( $lock );
 		}
 
 		if ( $keep && ! $force_drop ) {

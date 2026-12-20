@@ -8,6 +8,7 @@
 namespace Performant\CoreWebVitalsMonitor\Tests;
 
 use Performant\CoreWebVitalsMonitor\Core\Events;
+use Performant\CoreWebVitalsMonitor\Core\Jobs;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use WP_UnitTestCase;
 
@@ -96,6 +97,36 @@ class LifecycleUninstallTest extends WP_UnitTestCase {
 		Lifecycle::uninstall_site();
 		$this->assertNotFalse( get_option( 'perfvitals_events', false ) );
 		Lifecycle::uninstall_site( true );
+	}
+
+	public function test_deactivate_removes_schedules_and_keeps_data() {
+		$this->set_everything();
+		Jobs::register( 'x', array( 'callback' => '__return_false' ) );
+		Jobs::every( 'x', 900 );
+		$this->assertNotFalse( wp_next_scheduled( 'perfvitals_job_x_recurring' ) );
+
+		Lifecycle::deactivate();
+
+		foreach ( _get_cron_array() as $events ) {
+			foreach ( array_keys( $events ) as $hook ) {
+				$this->assertStringStartsNotWith( 'perfvitals_', $hook );
+			}
+		}
+		foreach ( Lifecycle::OPTIONS as $option ) {
+			if ( 'perfvitals_keep_data' !== $option ) {
+				$this->assertNotFalse( get_option( $option, false ), $option );
+			}
+		}
+		$this->assertSame( 1, $this->rows( 'daily' ) );
+		Lifecycle::uninstall_site();
+	}
+
+	public function test_uninstall_removes_job_options() {
+		$this->set_everything();
+		update_option( 'perfvitals_joblock_x', time(), false );
+		Lifecycle::uninstall_site();
+		$this->assertFalse( get_option( 'perfvitals_jobs', false ) );
+		$this->assertFalse( get_option( 'perfvitals_joblock_x', false ) );
 	}
 
 	public function test_uninstalling_a_site_with_nothing_set_up_is_quiet() {
