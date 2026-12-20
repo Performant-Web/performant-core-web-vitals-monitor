@@ -7,6 +7,8 @@
 
 namespace Performant\CoreWebVitalsMonitor;
 
+use Performant\CoreWebVitalsMonitor\Core\Events;
+
 /**
  * Sets one site up, and removes it again on uninstall (SPEC §9, §11, §14).
  */
@@ -137,6 +139,7 @@ final class Lifecycle {
 		if ( $keep && ! $force_drop ) {
 			return;
 		}
+		Events::uninstall();
 		foreach ( array( 'daily', 'changes' ) as $which ) {
 			$wpdb->query( 'DROP TABLE IF EXISTS `' . esc_sql( self::table( $which ) ) . '`' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange -- The name is ours.
 		}

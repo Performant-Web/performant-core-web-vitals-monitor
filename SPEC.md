@@ -429,7 +429,7 @@ WP-CLI:
 ## 9. Design
 
 - **Components** (20, one job each; CORE excluded): `Front\PageIdentity` (a request to a page key and template), `Front\Tag` (decide, print the config tag, enqueue the script), `Signature` (sign and check a key and template), `Collect\Route` (the public endpoint: read, check, answer), `Buckets` (edges, value to bucket, counts to p75, rating and shares), `Store` (the only class that touches the measurements table: the write, the sums, fold, delete), `Sampling` (the pause rule and the rate rule), `Jobs` (the three job definitions on CORE C5: `PauseCheck`, `Daily`, `Record`), `Stats` (a scope, window and device to figures, flags and the overall rating), `Changes\Recorder` (the hooks' notes, the snapshot, the comparison), `Changes\Log` (the changes table: read, notes, trim), `Compare` (a change day to its result), `Admin\Timeline` (the SVG charts), `Crux\Client` (the two Google calls and their answers), `Crux\Saved` (the key and the two saved results: store, never show, drop the oldest, delete), `Admin\Screen` (the five tabs and the switch), `Rest` (the admin routes), `Status` (the status header, Site Health info, the diagnostics block's content), `Cli`, `Lifecycle` (activation, migrations, per-site tables, uninstall, the privacy-policy text).
-- **CORE:** C1, C2, C3, C4, C5, C6, C7, C8, C12, C13. How CORE reaches this repo is settled when the repo is created. It is our own code under this plugin's namespace.
+- **CORE:** C1, C2, C3, C4, C5, C6, C7, C8, C12, C13. CORE is built in this repo under `src/Core/` (namespace `Performant\CoreWebVitalsMonitor\Core`) until the shared core is extracted (CORE.md, Packaging). It is our own code under this plugin's namespace.
 - **The one bundled library:** Google's `web-vitals` (Apache-2.0), compiled into `assets/vitals.js` with `@wordpress/scripts` and served from the site itself. Its version is pinned, and named with its licence in the readme (§15.2). Nothing else is bundled; the admin screen uses WordPress's own components, and the charts are SVG written by PHP.
 - **Table** `{prefix}perfvitals_daily`, the measurements: one row per day, page key, template and device. Cap 200,000 rows, 90 days, 1,000 page keys a day (F3).
 
@@ -476,7 +476,7 @@ Indexes: (`day`), (`happened`).
 | Job schedules and progress (how far a fold or delete got) | CORE C5 | none | yes |
 | Measurements | table `{prefix}perfvitals_daily` | empty | yes unless "Keep data" |
 | Change log | table `{prefix}perfvitals_changes` | empty | yes unless "Keep data" |
-| Event log (Google calls, job results, failures) | CORE C6, 30 days, cap 1,000 | empty | yes unless "Keep data" |
+| Event log (Google calls, job results, failures) | CORE C6: option `perfvitals_events` (autoload off), 30 days, cap 1,000 | empty | yes unless "Keep data" |
 | Network cleaned (multisite only) | network option `perfvitals_cleaned` | not set | yes |
 
 The plugin's own code uses no transient.
