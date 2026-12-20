@@ -473,7 +473,7 @@ Indexes: (`day`), (`happened`).
 | Google's figures for the site | option `perfvitals_crux_origin` (autoload off) | none | yes |
 | Google's figures for pages, 50 at most | option `perfvitals_crux_pages` (autoload off) | none | yes |
 | Keep data on uninstall | option `perfvitals_keep_data` (autoload off) | off | yes |
-| Job schedules and progress (how far a fold or delete got) | CORE C5 | none | yes |
+| Job schedules and progress (how far a fold or delete got) | CORE C5: WP-Cron or Action Scheduler; option `perfvitals_jobs`, and `perfvitals_joblock_<name>` while a run holds it (autoload off) | none | yes |
 | Measurements | table `{prefix}perfvitals_daily` | empty | yes unless "Keep data" |
 | Change log | table `{prefix}perfvitals_changes` | empty | yes unless "Keep data" |
 | Event log (Google calls, job results, failures) | CORE C6: option `perfvitals_events` (autoload off), 30 days, cap 1,000 | empty | yes unless "Keep data" |
