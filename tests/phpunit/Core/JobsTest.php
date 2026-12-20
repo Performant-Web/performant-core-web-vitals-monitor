@@ -185,6 +185,42 @@ class JobsTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $succeeds );
 	}
 
+	public function test_a_throwing_on_failure_is_contained() {
+		$this->register(
+			function () {
+				throw new \RuntimeException( 'boom' );
+			},
+			array(
+				'on_failure' => function () {
+					throw new \RuntimeException( 'handler broke' );
+				},
+			)
+		);
+		$this->fire();
+
+		$this->assertFalse( get_option( 'perfvitals_joblock_x', false ) );
+		$this->assertSame( 'boom', Jobs::status( 'x' )['last_error']['text'] );
+		$messages = wp_list_pluck( Events::recent( 10, 'failure' ), 'message' );
+		$this->assertCount( 2, $messages );
+		$this->assertContains( 'handler broke', $messages );
+	}
+
+	public function test_a_throwing_on_success_is_contained() {
+		$this->register(
+			'__return_false',
+			array(
+				'on_success' => function () {
+					throw new \RuntimeException( 'after' );
+				},
+			)
+		);
+		$this->fire();
+
+		$this->assertFalse( get_option( 'perfvitals_joblock_x', false ) );
+		$this->assertNull( Jobs::status( 'x' )['last_error'] );
+		$this->assertCount( 1, Events::recent( 10, 'failure' ) );
+	}
+
 	public function test_action_scheduler() {
 		if ( ! function_exists( 'as_schedule_single_action' ) || ! did_action( 'action_scheduler_init' ) ) {
 			$this->markTestSkipped( 'Action Scheduler is not loaded.' );

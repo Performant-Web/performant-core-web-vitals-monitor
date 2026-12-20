@@ -258,25 +258,62 @@ final class Jobs {
 		if ( null === $job || ! is_callable( $job['callback'] ) || ! self::lock( $name, (int) $job['time_limit'] ) ) {
 			return;
 		}
-		$more = false;
 		try {
-			$more = (bool) call_user_func( $job['callback'], microtime( true ) + $job['time_limit'] );
-			self::save( $name, null );
-			if ( is_callable( $job['on_success'] ) ) {
-				call_user_func( $job['on_success'] );
-			}
-		} catch ( Throwable $e ) {
-			$more = false;
-			Events::failure( 'job', $e->getMessage(), array( 'object' => $name ) );
-			self::save( $name, $e->getMessage() );
-			if ( is_callable( $job['on_failure'] ) ) {
-				call_user_func( $job['on_failure'], $e->getMessage() );
-			}
+			$more = self::attempt( $name, $job );
 		} finally {
 			delete_option( self::LOCK_PREFIX . $name );
 		}
 		if ( $more ) {
 			self::schedule_single( self::hook( $name ) );
+		}
+	}
+
+	/**
+	 * The callback, its record and its hooks. Returns whether more work is left.
+	 *
+	 * @param string              $name Job name.
+	 * @param array<string,mixed> $job  The registered job.
+	 */
+	private static function attempt( string $name, array $job ): bool {
+		try {
+			$more = (bool) call_user_func( $job['callback'], microtime( true ) + $job['time_limit'] );
+		} catch ( Throwable $e ) {
+			self::fail( $name, $e->getMessage(), $job['on_failure'] );
+			return false;
+		}
+		self::save( $name, null );
+		self::contained( $name, $job['on_success'], array() );
+		return $more;
+	}
+
+	/**
+	 * Record a run's error and tell the job's failure hook. The hook's own throw is contained too.
+	 *
+	 * @param string $name       Job name.
+	 * @param string $error      The error text.
+	 * @param mixed  $on_failure The job's failure hook, or null.
+	 */
+	private static function fail( string $name, string $error, $on_failure ): void {
+		Events::failure( 'job', $error, array( 'object' => $name ) );
+		self::save( $name, $error );
+		self::contained( $name, $on_failure, array( $error ) );
+	}
+
+	/**
+	 * Call a job hook from the runner. A throw is recorded once and never escapes a run (CORE C5).
+	 *
+	 * @param string  $name     Job name.
+	 * @param mixed   $callback The hook, or null.
+	 * @param mixed[] $args     Its arguments.
+	 */
+	private static function contained( string $name, $callback, array $args ): void {
+		if ( ! is_callable( $callback ) ) {
+			return;
+		}
+		try {
+			call_user_func_array( $callback, $args );
+		} catch ( Throwable $e ) {
+			Events::failure( 'job', $e->getMessage(), array( 'object' => $name ) );
 		}
 	}
 

@@ -121,6 +121,84 @@ class LifecycleUninstallTest extends WP_UnitTestCase {
 		Lifecycle::uninstall_site();
 	}
 
+	/**
+	 * Schedule a job event on every site, then return the sites' ids.
+	 *
+	 * @return int[]
+	 */
+	private function schedule_on_every_site(): array {
+		$ids = array( get_current_blog_id(), self::factory()->blog->create(), self::factory()->blog->create() );
+		foreach ( $ids as $id ) {
+			switch_to_blog( $id );
+			Lifecycle::install();
+			wp_schedule_event( time() + 3600, 'daily', 'perfvitals_test_job' );
+			restore_current_blog();
+		}
+		return $ids;
+	}
+
+	private function assert_no_plugin_events( int $id ): void {
+		switch_to_blog( $id );
+		foreach ( _get_cron_array() as $events ) {
+			foreach ( array_keys( $events ) as $hook ) {
+				$this->assertStringStartsNotWith( 'perfvitals_', $hook, "site $id" );
+			}
+		}
+		$this->assertNotFalse( get_option( 'perfvitals_secret', false ), "site $id keeps its secret" );
+		$this->assertTrue( Lifecycle::table_exists( Lifecycle::table( 'daily' ) ), "site $id keeps its table" );
+		restore_current_blog();
+	}
+
+	/**
+	 * A multisite-only test: a network deactivation clears every site's schedules and keeps their data.
+	 *
+	 * @group ms-required
+	 */
+	public function test_network_deactivation_clears_every_sites_schedules() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$ids = $this->schedule_on_every_site();
+
+		Lifecycle::deactivate( true );
+
+		foreach ( $ids as $id ) {
+			$this->assert_no_plugin_events( $id );
+		}
+		foreach ( $ids as $id ) {
+			switch_to_blog( $id );
+			Lifecycle::uninstall_site( true );
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * A multisite-only test: a single-site deactivation clears only the current site.
+	 *
+	 * @group ms-required
+	 */
+	public function test_single_site_deactivation_leaves_other_sites_alone() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$ids = $this->schedule_on_every_site();
+
+		switch_to_blog( $ids[1] );
+		Lifecycle::deactivate( false );
+		restore_current_blog();
+
+		$this->assert_no_plugin_events( $ids[1] );
+		switch_to_blog( $ids[2] );
+		$this->assertNotFalse( wp_next_scheduled( 'perfvitals_test_job' ) );
+		restore_current_blog();
+
+		foreach ( $ids as $id ) {
+			switch_to_blog( $id );
+			Lifecycle::uninstall_site( true );
+			restore_current_blog();
+		}
+	}
+
 	public function test_uninstall_removes_job_options() {
 		$this->set_everything();
 		update_option( 'perfvitals_joblock_x', time(), false );

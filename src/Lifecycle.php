@@ -77,10 +77,42 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Plugin deactivation: remove every job's schedule. Keeps every option and table (SPEC §14).
+	 * Plugin deactivation: remove every job's schedule, on every site when network-wide. Keeps every option and table (SPEC §14).
+	 *
+	 * @param bool $network_wide Whether the plugin is being network-deactivated (WordPress passes this).
 	 */
-	public static function deactivate(): void {
+	public static function deactivate( $network_wide = false ): void {
+		if ( $network_wide && is_multisite() ) {
+			self::each_site( static fn() => self::unschedule_everything() );
+			return;
+		}
 		self::unschedule_everything();
+	}
+
+	/**
+	 * Run a callback on every site of the network, 100 at a time (SPEC §14), switched to each site in turn.
+	 *
+	 * @param callable $action Called with no arguments on each site.
+	 */
+	private static function each_site( callable $action ): void {
+		$offset = 0;
+		do {
+			$ids = get_sites(
+				array(
+					'number'  => 100,
+					'offset'  => $offset,
+					'fields'  => 'ids',
+					'orderby' => 'id',
+					'order'   => 'ASC',
+				)
+			);
+			foreach ( $ids as $id ) {
+				switch_to_blog( (int) $id );
+				$action();
+				restore_current_blog();
+			}
+			$offset += 100;
+		} while ( ! empty( $ids ) );
 	}
 
 	/**
@@ -174,24 +206,7 @@ final class Lifecycle {
 			return;
 		}
 		if ( ! get_network_option( null, 'perfvitals_cleaned' ) ) {
-			$offset = 0;
-			do {
-				$ids = get_sites(
-					array(
-						'number'  => 100,
-						'offset'  => $offset,
-						'fields'  => 'ids',
-						'orderby' => 'id',
-						'order'   => 'ASC',
-					)
-				);
-				foreach ( $ids as $id ) {
-					switch_to_blog( (int) $id );
-					self::uninstall_site();
-					restore_current_blog();
-				}
-				$offset += 100;
-			} while ( ! empty( $ids ) );
+			self::each_site( static fn() => self::uninstall_site() );
 		}
 		delete_network_option( null, 'perfvitals_cleaned' );
 	}
