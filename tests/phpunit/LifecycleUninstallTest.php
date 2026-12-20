@@ -7,6 +7,7 @@
 
 namespace Performant\CoreWebVitalsMonitor\Tests;
 
+use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use WP_UnitTestCase;
 
@@ -81,6 +82,20 @@ class LifecycleUninstallTest extends WP_UnitTestCase {
 			$this->assertFalse( get_option( $option, false ), $option );
 		}
 		Lifecycle::uninstall_site();
+	}
+
+	public function test_event_log_goes_unless_keep_data() {
+		$this->set_everything();
+		Events::record( 'daily' );
+		Lifecycle::uninstall_site();
+		$this->assertFalse( get_option( 'perfvitals_events', false ) );
+
+		$this->set_everything();
+		Events::record( 'daily' );
+		update_option( 'perfvitals_keep_data', '1' );
+		Lifecycle::uninstall_site();
+		$this->assertNotFalse( get_option( 'perfvitals_events', false ) );
+		Lifecycle::uninstall_site( true );
 	}
 
 	public function test_uninstalling_a_site_with_nothing_set_up_is_quiet() {
