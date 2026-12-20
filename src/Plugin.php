@@ -28,6 +28,8 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		Lifecycle::maybe_upgrade();
+
 		/**
 		 * Fires once the plugin has booted.
 		 */

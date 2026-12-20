@@ -36,3 +36,5 @@ require_once __DIR__ . '/src/Autoloader.php';
 Performant\CoreWebVitalsMonitor\Autoloader::register( __DIR__ . '/src' );
 
 add_action( 'plugins_loaded', array( Performant\CoreWebVitalsMonitor\Plugin::class, 'boot' ) );
+
+register_activation_hook( __FILE__, array( Performant\CoreWebVitalsMonitor\Lifecycle::class, 'activate' ) );
