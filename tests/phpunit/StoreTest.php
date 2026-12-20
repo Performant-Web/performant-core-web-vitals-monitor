@@ -1,0 +1,183 @@
+<?php
+/**
+ * Store: one sample in one INSERT … ON DUPLICATE KEY UPDATE (SPEC F2, §10, P4).
+ *
+ * @package Performant\CoreWebVitalsMonitor
+ */
+
+namespace Performant\CoreWebVitalsMonitor\Tests;
+
+// These queries set up and read back our own table; the name is ours and the values are fixed.
+// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+use Performant\CoreWebVitalsMonitor\Lifecycle;
+use Performant\CoreWebVitalsMonitor\Store;
+use WP_UnitTestCase;
+
+/**
+ * Covers the write of SPEC F2 step 6 and the refusals that come before it.
+ */
+class StoreTest extends WP_UnitTestCase {
+
+	/** Day used by every test that does not say otherwise. */
+	const DAY = '2026-12-01';
+
+	public function set_up() {
+		parent::set_up();
+		Lifecycle::install();
+		$this->clear_table();
+	}
+
+	/**
+	 * Empty the measurements table so each test counts its own rows.
+	 */
+	private function clear_table(): void {
+		global $wpdb;
+		$wpdb->query( 'DELETE FROM ' . Lifecycle::table( 'daily' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- The name is ours.
+	}
+
+	/**
+	 * Every row of the table, as stored.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function rows(): array {
+		global $wpdb;
+		$rows = $wpdb->get_results( 'SELECT * FROM ' . Lifecycle::table( 'daily' ) . ' ORDER BY day, page_key, template, device', ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- The name is ours.
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * A counter column's value in a row.
+	 *
+	 * @param array<string,mixed> $row    A row from rows().
+	 * @param string              $column The column name.
+	 */
+	private function value( array $row, string $column ): int {
+		return (int) $row[ $column ];
+	}
+
+	/**
+	 * The counters of a row that are not zero.
+	 *
+	 * @param array<string,mixed> $row A row from rows().
+	 * @return array<string,int>
+	 */
+	private function non_zero( array $row ): array {
+		$out = array();
+		foreach ( Lifecycle::counter_columns() as $column ) {
+			if ( 0 !== $this->value( $row, $column ) ) {
+				$out[ $column ] = $this->value( $row, $column );
+			}
+		}
+		return $out;
+	}
+
+	public function test_one_sample_makes_one_row_in_one_query() {
+		global $wpdb;
+		$wpdb->num_queries = 0;
+
+		$stored = Store::add_sample(
+			self::DAY,
+			'post:123',
+			'single:post',
+			'phone',
+			array(
+				'l' => 4,
+				'i' => 3,
+				'c' => 2,
+			)
+		);
+
+		$this->assertTrue( $stored );
+		$this->assertSame( 1, $wpdb->num_queries );
+		$rows = $this->rows();
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 1, $this->value( $rows[0], 'views' ) );
+		$this->assertSame(
+			array(
+				'l4' => 1,
+				'i3' => 1,
+				'c2' => 1,
+			),
+			$this->non_zero( $rows[0] ),
+			'Only views and the three valid buckets are counted.'
+		);
+	}
+
+	public function test_later_samples_add_to_the_same_row() {
+		$buckets = array(
+			'l' => 4,
+			'i' => 3,
+			'c' => 2,
+		);
+		Store::add_sample( self::DAY, 'post:123', 'single:post', 'phone', $buckets );
+		Store::add_sample( self::DAY, 'post:123', 'single:post', 'phone', $buckets );
+		Store::add_sample( self::DAY, 'post:123', 'single:post', 'phone', $buckets );
+
+		$rows = $this->rows();
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 3, $this->value( $rows[0], 'views' ) );
+		$this->assertSame(
+			array(
+				'l4' => 3,
+				'i3' => 3,
+				'c2' => 3,
+			),
+			$this->non_zero( $rows[0] )
+		);
+	}
+
+	public function test_a_sample_with_only_lcp_counts_only_lcp() {
+		Store::add_sample( self::DAY, 'post:123', 'single:post', 'phone', array( 'l' => 4 ) );
+
+		$rows = $this->rows();
+		$this->assertSame( 1, $this->value( $rows[0], 'views' ) );
+		$this->assertSame( array( 'l4' => 1 ), $this->non_zero( $rows[0] ) );
+	}
+
+	public function test_a_different_device_day_key_or_template_makes_a_new_row() {
+		$buckets = array( 'l' => 4 );
+		Store::add_sample( self::DAY, 'post:123', 'single:post', 'phone', $buckets );
+		Store::add_sample( self::DAY, 'post:123', 'single:post', 'desktop', $buckets );
+		Store::add_sample( '2026-12-02', 'post:123', 'single:post', 'phone', $buckets );
+		Store::add_sample( self::DAY, 'post:124', 'single:post', 'phone', $buckets );
+		Store::add_sample( self::DAY, 'post:123', 'archive:category', 'phone', $buckets );
+
+		$this->assertCount( 5, $this->rows() );
+	}
+
+	/**
+	 * Every refused call returns false and sends no query.
+	 */
+	public function test_refused_samples_return_false_and_make_no_query() {
+		global $wpdb;
+		$cases = array(
+			'empty buckets'      => array( self::DAY, 'post:123', 'single:post', 'phone', array() ),
+			'bucket 12'          => array( self::DAY, 'post:123', 'single:post', 'phone', array( 'l' => 12 ) ),
+			'negative bucket'    => array( self::DAY, 'post:123', 'single:post', 'phone', array( 'i' => -1 ) ),
+			'tablet device'      => array( self::DAY, 'post:123', 'single:post', 'tablet', array( 'l' => 4 ) ),
+			'bad day'            => array( '01/12/2026', 'post:123', 'single:post', 'phone', array( 'l' => 4 ) ),
+			'impossible day'     => array( '2026-02-30', 'post:123', 'single:post', 'phone', array( 'l' => 4 ) ),
+			'unknown metric key' => array( self::DAY, 'post:123', 'single:post', 'phone', array( 'x' => 4 ) ),
+		);
+		foreach ( $cases as $name => $args ) {
+			$wpdb->num_queries = 0;
+			$this->assertFalse( Store::add_sample( ...$args ), $name );
+			$this->assertSame( 0, $wpdb->num_queries, $name );
+		}
+		$this->assertCount( 0, $this->rows() );
+	}
+
+	public function test_a_missing_table_returns_false() {
+		global $wpdb;
+		$table = Lifecycle::table( 'daily' );
+		$wpdb->query( "DROP TABLE IF EXISTS {$table}" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange -- The name is ours; the test drops it on purpose.
+
+		try {
+			$this->assertFalse( Store::add_sample( self::DAY, 'post:123', 'single:post', 'phone', array( 'l' => 4 ) ) );
+		} finally {
+			Lifecycle::install();
+		}
+	}
+}
