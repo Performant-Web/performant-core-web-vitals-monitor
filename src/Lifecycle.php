@@ -8,7 +8,7 @@
 namespace Performant\CoreWebVitalsMonitor;
 
 /**
- * Sets one site up. Uninstall and per-site set-up on multisite come with later issues.
+ * Sets one site up, and removes it again on uninstall (SPEC §9, §11, §14).
  */
 final class Lifecycle {
 
@@ -43,10 +43,134 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Plugin activation: set this site up. Makes no request and prints nothing.
+	 * Every option of SPEC §9's table. Later issues add theirs here.
 	 */
-	public static function activate(): void {
+	const OPTIONS = array(
+		'perfvitals_measuring',
+		'perfvitals_rate',
+		'perfvitals_paused_day',
+		'perfvitals_secret',
+		'perfvitals_db_version',
+		'perfvitals_state',
+		'perfvitals_versions',
+		'perfvitals_crux_key',
+		'perfvitals_crux_origin',
+		'perfvitals_crux_pages',
+		'perfvitals_keep_data',
+	);
+
+	/**
+	 * Plugin activation: set this site up. Makes no request and prints nothing. A network activation sets up
+	 * no site: each follows ensure_site() (SPEC §11).
+	 *
+	 * @param bool $network_wide Whether the plugin is being network-activated.
+	 */
+	public static function activate( $network_wide = false ): void {
+		if ( $network_wide && is_multisite() ) {
+			return;
+		}
 		self::install();
+	}
+
+	/**
+	 * Set the current site up when it never was, unless the network was cleaned. Costs no query when it is set up.
+	 */
+	public static function ensure_site(): void {
+		if ( false !== get_option( 'perfvitals_db_version', false ) ) {
+			return;
+		}
+		if ( is_multisite() && get_network_option( null, 'perfvitals_cleaned' ) ) {
+			return;
+		}
+		self::install();
+	}
+
+	/**
+	 * A site created while the plugin is network-active gets set up once WordPress has made its tables.
+	 *
+	 * @param \WP_Site $site The new site.
+	 */
+	public static function initialize_site( $site ): void {
+		if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		if ( ! is_plugin_active_for_network( plugin_basename( PERFVITALS_FILE ) ) ) {
+			return;
+		}
+		switch_to_blog( (int) $site->blog_id );
+		self::install();
+		restore_current_blog();
+	}
+
+	/**
+	 * A deleted site loses its tables and options whatever "Keep data" said: the site itself is gone.
+	 *
+	 * @param \WP_Site $site The site being deleted.
+	 */
+	public static function uninitialize_site( $site ): void {
+		switch_to_blog( (int) $site->blog_id );
+		self::uninstall_site( true );
+		restore_current_blog();
+	}
+
+	/**
+	 * Remove everything from the current site: scheduled jobs, options and, unless "Keep data" is set, both tables.
+	 *
+	 * @param bool $force_drop Drop the tables even when "Keep data" is set.
+	 */
+	public static function uninstall_site( bool $force_drop = false ): void {
+		global $wpdb;
+		$keep = (bool) get_option( 'perfvitals_keep_data', false );
+
+		foreach ( (array) _get_cron_array() as $hooks ) {
+			foreach ( array_keys( (array) $hooks ) as $hook ) {
+				if ( 0 === strpos( (string) $hook, 'perfvitals_' ) ) {
+					wp_clear_scheduled_hook( $hook );
+				}
+			}
+		}
+
+		foreach ( self::OPTIONS as $option ) {
+			delete_option( $option );
+		}
+
+		if ( $keep && ! $force_drop ) {
+			return;
+		}
+		foreach ( array( 'daily', 'changes' ) as $which ) {
+			$wpdb->query( 'DROP TABLE IF EXISTS `' . esc_sql( self::table( $which ) ) . '`' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange -- The name is ours.
+		}
+	}
+
+	/**
+	 * Uninstall: this site, or on multisite every site, 100 at a time, then the network option.
+	 */
+	public static function uninstall(): void {
+		if ( ! is_multisite() ) {
+			self::uninstall_site();
+			return;
+		}
+		if ( ! get_network_option( null, 'perfvitals_cleaned' ) ) {
+			$offset = 0;
+			do {
+				$ids = get_sites(
+					array(
+						'number'  => 100,
+						'offset'  => $offset,
+						'fields'  => 'ids',
+						'orderby' => 'id',
+						'order'   => 'ASC',
+					)
+				);
+				foreach ( $ids as $id ) {
+					switch_to_blog( (int) $id );
+					self::uninstall_site();
+					restore_current_blog();
+				}
+				$offset += 100;
+			} while ( ! empty( $ids ) );
+		}
+		delete_network_option( null, 'perfvitals_cleaned' );
 	}
 
 	/**

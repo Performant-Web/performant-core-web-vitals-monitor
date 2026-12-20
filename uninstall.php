@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall. Nothing is stored yet; each component that stores data adds its cleanup here (SPEC §14).
+ * Uninstall (SPEC §14). Lifecycle::uninstall_site() lists what each site loses.
  *
  * @package Performant\CoreWebVitalsMonitor
  */
@@ -10,3 +10,7 @@
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
+
+require_once __DIR__ . '/src/Autoloader.php';
+Performant\CoreWebVitalsMonitor\Autoloader::register( __DIR__ . '/src' );
+Performant\CoreWebVitalsMonitor\Lifecycle::uninstall();
