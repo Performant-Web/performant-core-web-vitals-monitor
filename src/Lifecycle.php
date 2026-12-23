@@ -7,6 +7,7 @@
 
 namespace Performant\CoreWebVitalsMonitor;
 
+use Performant\CoreWebVitalsMonitor\Changes\Recorder;
 use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Core\Jobs;
 use Performant\CoreWebVitalsMonitor\Jobs\Daily;
@@ -133,15 +134,17 @@ final class Lifecycle {
 
 	/**
 	 * Set the current site up when it never was, unless the network was cleaned. Costs no query when it is set up.
+	 *
+	 * @param bool $snapshot Whether to take the versions snapshot (not when an F5 hook is what set the site up).
 	 */
-	public static function ensure_site(): void {
+	public static function ensure_site( bool $snapshot = true ): void {
 		if ( false !== get_option( 'perfvitals_db_version', false ) ) {
 			return;
 		}
 		if ( is_multisite() && get_network_option( null, 'perfvitals_cleaned' ) ) {
 			return;
 		}
-		self::install();
+		self::install( $snapshot );
 	}
 
 	/**
@@ -225,8 +228,10 @@ final class Lifecycle {
 
 	/**
 	 * Create and verify the tables, and add what is absent: options, secret, set-up time. Safe to repeat.
+	 *
+	 * @param bool $snapshot Whether to take the versions snapshot when none is stored.
 	 */
-	public static function install(): void {
+	public static function install( bool $snapshot = true ): void {
 		$error = self::create_tables();
 
 		add_option( 'perfvitals_measuring', '0', '', true );
@@ -246,6 +251,9 @@ final class Lifecycle {
 		);
 
 		update_option( 'perfvitals_db_version', self::DB_VERSION, true );
+		if ( $snapshot ) {
+			Recorder::snapshot_if_missing();
+		}
 
 		Daily::schedule();
 		if ( '1' === (string) get_option( 'perfvitals_measuring', '0' ) ) {

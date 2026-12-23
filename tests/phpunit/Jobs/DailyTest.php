@@ -89,7 +89,8 @@ class DailyTest extends WP_UnitTestCase {
 		global $wpdb;
 		$before = $wpdb->num_queries;
 		$this->assertFalse( Daily::run() );
-		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
+		// The sweep starts Record, which makes WordPress write its cron option: that one is not ours.
+		$this->assertLessThanOrEqual( 11, $wpdb->num_queries - $before );
 		$this->assertNotEmpty( Lifecycle::state()['daily_finished_at'] );
 		$this->assertCount( 1, Events::recent( 50, 'event' ) );
 	}
