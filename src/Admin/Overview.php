@@ -43,8 +43,9 @@ final class Overview {
 	 *
 	 * @param string $tab   The current tab.
 	 * @param string $extra More form fields, already escaped (the Pages tab's).
+	 * @param bool   $with_window Whether to show the Window filter (the Changes tab has none).
 	 */
-	public static function filters_html( string $tab, string $extra = '' ): string {
+	public static function filters_html( string $tab, string $extra = '', bool $with_window = true ): string {
 		$windows = array(
 			7  => __( '7 days', 'performant-core-web-vitals-monitor' ),
 			28 => __( '28 days', 'performant-core-web-vitals-monitor' ),
@@ -59,12 +60,14 @@ final class Overview {
 		<form method="get" action="<?php echo esc_url( admin_url( 'tools.php' ) ); ?>" class="perfvitals-filters">
 			<input type="hidden" name="page" value="<?php echo esc_attr( Screen::SLUG ); ?>">
 			<input type="hidden" name="tab" value="<?php echo esc_attr( $tab ); ?>">
-			<label for="perfvitals-window"><?php esc_html_e( 'Window', 'performant-core-web-vitals-monitor' ); ?></label>
-			<select name="window" id="perfvitals-window">
-				<?php foreach ( $windows as $value => $label ) : ?>
-					<option value="<?php echo esc_attr( (string) $value ); ?>" <?php selected( self::window(), $value ); ?>><?php echo esc_html( $label ); ?></option>
-				<?php endforeach; ?>
-			</select>
+			<?php if ( $with_window ) : ?>
+				<label for="perfvitals-window"><?php esc_html_e( 'Window', 'performant-core-web-vitals-monitor' ); ?></label>
+				<select name="window" id="perfvitals-window">
+					<?php foreach ( $windows as $value => $label ) : ?>
+						<option value="<?php echo esc_attr( (string) $value ); ?>" <?php selected( self::window(), $value ); ?>><?php echo esc_html( $label ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			<?php endif; ?>
 			<label for="perfvitals-device"><?php esc_html_e( 'Device', 'performant-core-web-vitals-monitor' ); ?></label>
 			<select name="device" id="perfvitals-device">
 				<?php foreach ( $devices as $value => $label ) : ?>

@@ -149,12 +149,52 @@ final class Stats {
 	}
 
 	/**
+	 * Daily sums for a span, for the site and per template: two queries, whatever the span.
+	 *
+	 * @param string $from_day First Y-m-d day.
+	 * @param string $to_day   Last Y-m-d day.
+	 * @param string $device   all, phone or desktop.
+	 * @return array{site:array<string,array<string,mixed>>,templates:array<string,array<string,array<string,mixed>>>} Day to sums; day to template to sums.
+	 * @throws InvalidArgumentException For an unknown device.
+	 */
+	public static function daily_sums( string $from_day, string $to_day, string $device ): array {
+		self::check( 7, $device );
+		$out = array(
+			'site'      => array(),
+			'templates' => array(),
+		);
+		foreach ( Store::sums( $from_day, $to_day, $device, 'day' ) as $row ) {
+			$out['site'][ $row['day'] ] = $row;
+		}
+		foreach ( Store::sums( $from_day, $to_day, $device, 'day_template' ) as $row ) {
+			$out['templates'][ $row['day'] ][ $row['template'] ] = $row;
+		}
+		return $out;
+	}
+
+	/**
+	 * Add the counters of some sums rows together.
+	 *
+	 * @param array<int,array<string,mixed>> $rows Sums rows.
+	 * @return array<string,int>
+	 */
+	public static function add_sums( array $rows ): array {
+		$total = array_fill_keys( array_merge( array( 'views' ), Lifecycle::counter_columns() ), 0 );
+		foreach ( $rows as $row ) {
+			foreach ( $total as $column => $n ) {
+				$total[ $column ] = $n + (int) ( $row[ $column ] ?? 0 );
+			}
+		}
+		return $total;
+	}
+
+	/**
 	 * Every metric's figure from one sums row.
 	 *
 	 * @param array<string,mixed> $sums Sums row, or empty.
 	 * @return array<string,array<string,mixed>>
 	 */
-	private static function metrics( array $sums ): array {
+	public static function metrics( array $sums ): array {
 		$metrics = array();
 		foreach ( array_keys( Buckets::PREFIXES ) as $metric ) {
 			$metrics[ $metric ] = self::figure( $metric, $sums );

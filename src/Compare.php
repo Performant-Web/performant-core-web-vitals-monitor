@@ -30,7 +30,45 @@ final class Compare {
 	 * @return array{result:string,text:string,metrics:array<string,mixed>,k:int,others:string[],templates:string[],measured:string,note:string,others_text:string}
 	 */
 	public static function for_day( string $day, string $device ): array {
-		$out   = array(
+		return self::for_days( array( $day ), $device )[ $day ];
+	}
+
+	/**
+	 * The results for a page of change days: three queries of ours, whatever the number of days.
+	 *
+	 * @param string[] $days   Y-m-d change days, site time.
+	 * @param string   $device all, phone or desktop.
+	 * @return array<string,array{result:string,text:string,metrics:array<string,mixed>,k:int,others:string[],templates:string[],measured:string,note:string,others_text:string}> Day to what for_day() returns.
+	 */
+	public static function for_days( array $days, string $device ): array {
+		if ( array() === $days ) {
+			return array();
+		}
+		$today = new DateTimeImmutable( Sampling::today(), wp_timezone() );
+		$first = new DateTimeImmutable( min( $days ), wp_timezone() );
+		$last  = min( ( new DateTimeImmutable( max( $days ), wp_timezone() ) )->modify( '+7 days' ), $today );
+		$from  = $first->modify( '-7 days' )->format( 'Y-m-d' );
+		$to    = $last->format( 'Y-m-d' );
+		$data  = Stats::daily_sums( $from, $to, $device );
+		$log   = array_column( Log::between( $from, $to ), 'day' );
+		$out   = array();
+		foreach ( $days as $day ) {
+			$out[ $day ] = self::result( $day, $today, $data, $log );
+		}
+		return $out;
+	}
+
+	/**
+	 * One day's result from the sums and the change days already read.
+	 *
+	 * @param string              $day   Y-m-d.
+	 * @param DateTimeImmutable   $today Today, site time.
+	 * @param array<string,mixed> $data  From Stats::daily_sums().
+	 * @param string[]            $log   Days with a change.
+	 * @return array{result:string,text:string,metrics:array<string,mixed>,k:int,others:string[],templates:string[],measured:string,note:string,others_text:string}
+	 */
+	private static function result( string $day, DateTimeImmutable $today, array $data, array $log ): array {
+		$out = array(
 			'result'      => 'too-soon',
 			'text'        => __( 'Too soon to compare', 'performant-core-web-vitals-monitor' ),
 			'metrics'     => array(),
@@ -41,8 +79,7 @@ final class Compare {
 			'note'        => '',
 			'others_text' => '',
 		);
-		$today = new DateTimeImmutable( Sampling::today(), wp_timezone() );
-		$d     = new DateTimeImmutable( $day, wp_timezone() );
+		$d   = new DateTimeImmutable( $day, wp_timezone() );
 		if ( $d >= $today ) {
 			return $out;
 		}
@@ -52,8 +89,8 @@ final class Compare {
 		$a     = array( $shift( $d, 1 ), $last->format( 'Y-m-d' ) );
 		$k     = (int) $d->diff( $last )->days;
 
-		$before = Stats::range_figures( 'site', null, $b[0], $b[1], $device );
-		$after  = Stats::range_figures( 'site', null, $a[0], $a[1], $device );
+		$before = Stats::metrics( Stats::add_sums( self::within( $data['site'], $b ) ) );
+		$after  = Stats::metrics( Stats::add_sums( self::within( $data['site'], $a ) ) );
 		$flags  = array();
 		foreach ( $before as $metric => $old ) {
 			$flags[ $metric ] = Stats::flag( $after[ $metric ], $old );
@@ -68,13 +105,24 @@ final class Compare {
 		/* translators: 1: days before (7), 2: days after, as a number */
 		$out['measured'] = sprintf( _n( 'Measured in the %1$d days before and the %2$d day after.', 'Measured in the %1$d days before and the %2$d days after.', $k, 'performant-core-web-vitals-monitor' ), 7, $k );
 		$out['note']     = __( 'This shows what happened after the change, not what was behind it.', 'performant-core-web-vitals-monitor' );
-		$out['others']   = self::others( $day, $shift( $d, -7 ), $shift( $d, 7 ) );
+		$out['others']   = self::others( $day, $shift( $d, -7 ), $shift( $d, 7 ), $log );
 		if ( $out['others'] ) {
 			/* translators: %s: comma-separated dates */
 			$out['others_text'] = sprintf( __( 'Other changes in these two weeks: %s.', 'performant-core-web-vitals-monitor' ), implode( ', ', $out['others'] ) );
 		}
-		$out['templates'] = self::templates( $b, $a, $device );
+		$out['templates'] = self::templates( $data['templates'], $b, $a );
 		return $out;
+	}
+
+	/**
+	 * The rows of the days inside a range.
+	 *
+	 * @param array<string,array<string,mixed>> $by_day Day to row.
+	 * @param string[]                          $range  From and to.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private static function within( array $by_day, array $range ): array {
+		return array_values( array_filter( $by_day, static fn ( string $day ): bool => $day >= $range[0] && $day <= $range[1], ARRAY_FILTER_USE_KEY ) );
 	}
 
 	/**
@@ -128,18 +176,14 @@ final class Compare {
 	/**
 	 * Other change days within the two weeks, as dates in the site's format, oldest first.
 	 *
-	 * @param string $day  The change day.
-	 * @param string $from First day of the two weeks.
-	 * @param string $to   Last day of the two weeks.
+	 * @param string   $day  The change day.
+	 * @param string   $from First day of the two weeks.
+	 * @param string   $to   Last day of the two weeks.
+	 * @param string[] $log  Days with a change.
 	 * @return string[]
 	 */
-	private static function others( string $day, string $from, string $to ): array {
-		$days = array();
-		foreach ( Log::between( $from, $to ) as $found ) {
-			if ( $found['day'] !== $day ) {
-				$days[] = $found['day'];
-			}
-		}
+	private static function others( string $day, string $from, string $to, array $log ): array {
+		$days = array_unique( array_filter( $log, static fn ( string $d ): bool => $d !== $day && $d >= $from && $d <= $to ) );
 		sort( $days );
 		return array_map(
 			static fn ( string $d ): string => (string) wp_date( (string) get_option( 'date_format' ), ( new DateTimeImmutable( $d, wp_timezone() ) )->getTimestamp() ),
@@ -150,14 +194,14 @@ final class Compare {
 	/**
 	 * Each template whose rating changed between the two ranges, with its figures.
 	 *
-	 * @param string[] $b      Before from and to.
-	 * @param string[] $a      After from and to.
-	 * @param string   $device Device filter.
+	 * @param array<string,array<string,array<string,mixed>>> $by_day Day to template to sums.
+	 * @param string[]                                        $b      Before from and to.
+	 * @param string[]                                        $a      After from and to.
 	 * @return string[]
 	 */
-	private static function templates( array $b, array $a, string $device ): array {
-		$before = Stats::range_templates( $b[0], $b[1], $device );
-		$after  = Stats::range_templates( $a[0], $a[1], $device );
+	private static function templates( array $by_day, array $b, array $a ): array {
+		$before = self::template_figures( $by_day, $b );
+		$after  = self::template_figures( $by_day, $a );
 		$lines  = array();
 		$names  = array_keys( array_intersect_key( $before, $after ) );
 		sort( $names );
@@ -181,5 +225,22 @@ final class Compare {
 			}
 		}
 		return $lines ? $lines : array( __( 'No template changed rating.', 'performant-core-web-vitals-monitor' ) );
+	}
+
+	/**
+	 * Each template's figures over a range.
+	 *
+	 * @param array<string,array<string,array<string,mixed>>> $by_day Day to template to sums.
+	 * @param string[]                                        $range  From and to.
+	 * @return array<string,array<string,array<string,mixed>>>
+	 */
+	private static function template_figures( array $by_day, array $range ): array {
+		$rows = array();
+		foreach ( self::within( $by_day, $range ) as $templates ) {
+			foreach ( $templates as $name => $row ) {
+				$rows[ $name ][] = $row;
+			}
+		}
+		return array_map( static fn ( array $group ): array => Stats::metrics( Stats::add_sums( $group ) ), $rows );
 	}
 }

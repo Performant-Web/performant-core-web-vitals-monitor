@@ -102,7 +102,7 @@ final class Store {
 	 * @param string               $from   First Y-m-d day.
 	 * @param string               $to     Last Y-m-d day.
 	 * @param string               $device all, phone or desktop.
-	 * @param string               $group  site, template or page.
+	 * @param string               $group  site, template, page, day or day_template.
 	 * @param array<string,string> $where  Equality filters on template and/or page_key.
 	 * @param array<int,string[]>  $pairs  When not empty, only these [page_key, template] pairs.
 	 * @param int                  $limit  When above 0, the most viewed groups first, this many (ties by page key, template).
@@ -113,7 +113,7 @@ final class Store {
 		if ( ! self::valid_day( $from ) || ! self::valid_day( $to ) ) {
 			return array();
 		}
-		$keys   = array( 'site' => '', 'template' => 'template', 'page' => 'page_key, template' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$keys   = array( 'site' => '', 'template' => 'template', 'page' => 'page_key, template', 'day' => 'day', 'day_template' => 'day, template' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$sums   = implode( ', ', array_map( static fn ( string $c ): string => "SUM({$c}) AS {$c}", Lifecycle::counter_columns() ) );
 		$select = ( '' === $keys[ $group ] ? '' : $keys[ $group ] . ', ' ) . "SUM(views) AS views, {$sums}";
 		$sql    = 'SELECT ' . $select . ' FROM ' . Lifecycle::table( 'daily' ) . ' WHERE day BETWEEN %s AND %s';

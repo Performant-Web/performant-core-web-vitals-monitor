@@ -214,4 +214,18 @@ class StoreTest extends WP_UnitTestCase {
 		Store::add_sample( self::DAY, 'home', 'front', 'phone', array( 'l' => 1 ) );
 		$this->assertTrue( Store::has_rows() );
 	}
+
+	public function test_day_and_day_template_groupings() {
+		Store::add_sample( self::DAY, 'home', 'front', 'phone', array( 'l' => 1 ) );
+		Store::add_sample( self::DAY, 'home', 'front', 'desktop', array( 'l' => 1 ) );
+		Store::add_sample( self::DAY, 'post:1', 'single:post', 'phone', array( 'l' => 1 ) );
+		$by_day = Store::sums( self::DAY, self::DAY, 'all', 'day' );
+		$this->assertCount( 1, $by_day );
+		$this->assertSame( self::DAY, $by_day[0]['day'] );
+		$this->assertSame( 3, $by_day[0]['views'] );
+		$by_template = Store::sums( self::DAY, self::DAY, 'all', 'day_template' );
+		$this->assertCount( 2, $by_template );
+		$this->assertSame( 2, array_column( $by_template, 'views', 'template' )['front'] );
+		$this->assertCount( 1, Store::sums( self::DAY, self::DAY, 'desktop', 'day' ) );
+	}
 }
