@@ -137,4 +137,73 @@ class ScreenTest extends WP_UnitTestCase {
 		Overview::html();
 		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
 	}
+
+	private function templates( string $scenario, array $get = array() ): string {
+		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
+		Lab::load( $scenario );
+		$_GET = $get;
+		return Screen::templates_html();
+	}
+
+	public function test_templates_flags() {
+		$html = $this->templates( 'flag-worse' );
+		$this->assertStringContainsString( '1.9 s → 3.4 s', $html );
+		$this->assertStringContainsString( 'Got worse', $html );
+		$thin = $this->templates( 'flag-thin' );
+		$this->assertStringContainsString( 'Not enough visits yet (19 of 20)', $thin );
+		$this->assertStringContainsString( '—', $thin );
+		$same = $this->templates( 'flag-same' );
+		$this->assertStringContainsString( '4.5 s → 7.0 s', $same );
+		$this->assertStringNotContainsString( 'Got worse', $same );
+		$this->assertStringNotContainsString( 'Improved', $same );
+	}
+
+	public function test_templates_order() {
+		$html = $this->templates( 'order' );
+		$a    = strpos( $html, 'single:page' );
+		$b    = strpos( $html, 'single:post' );
+		$c    = strpos( $html, '<code>home</code>' );
+		$this->assertTrue( $a < $b && $b < $c );
+	}
+
+	public function test_template_label_and_link() {
+		$html = $this->templates( 'order', array( 'window' => '7', 'device' => 'phone' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		$this->assertStringContainsString( '>Page</a><br><code>single:page</code>', $html );
+		$this->assertMatchesRegularExpression( '/tab=pages&#038;template=single:page&#038;window=7&#038;device=phone|tab=pages&amp;template=single:page&amp;window=7&amp;device=phone/', $html );
+		Lab::load_rows(
+			array(
+				'daily' => array(
+					array( 'days_ago' => 3, 'page_key' => 'x:1', 'template' => 'single:gone', 'device' => 'phone', 'views' => 5, 'counts' => array( 'l2' => 5 ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+				),
+			)
+		);
+		$this->assertStringContainsString( '>single:gone</a>', Screen::templates_html() );
+	}
+
+	public function test_templates_empty_states() {
+		$html = $this->templates( 'order', array( 'device' => 'desktop' ) );
+		$this->assertStringContainsString( 'Nothing was measured for this period, device and filter.', $html );
+		$this->assertSame( 1, substr_count( $html, '<tr><td colspan' ) );
+		global $wpdb;
+		$wpdb->query( 'DELETE FROM ' . Lifecycle::table( 'daily' ) ); // phpcs:ignore WordPress.DB
+		$html = Screen::templates_html();
+		$this->assertStringContainsString( 'Nothing is measured yet.', $html );
+		$this->assertStringContainsString( 'Go to the Overview', $html );
+		$this->assertStringNotContainsString( '<table', $html );
+		update_option( 'perfvitals_measuring', '1' );
+		$this->assertStringContainsString( 'Waiting for the first visits.', Screen::templates_html() );
+		Lab::load( 'order' );
+		$this->assertStringNotContainsString( 'Measuring is off.', Screen::templates_html() );
+		update_option( 'perfvitals_measuring', '0' );
+		$this->assertStringContainsString( 'Measuring is off.', Screen::templates_html() );
+	}
+
+	public function test_templates_query_budget() {
+		global $wpdb;
+		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
+		Lab::load( 'order' );
+		$before = $wpdb->num_queries;
+		Screen::templates_html();
+		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
+	}
 }
