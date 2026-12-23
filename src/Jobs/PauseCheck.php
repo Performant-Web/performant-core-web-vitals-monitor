@@ -41,6 +41,9 @@ final class PauseCheck {
 	 * One run. Never more work to do.
 	 */
 	public static function run(): bool {
+		if ( Lifecycle::dormant() ) {
+			return false;
+		}
 		if ( '1' === (string) get_option( 'perfvitals_measuring', '0' ) ) {
 			Sampling::pause_check();
 		}

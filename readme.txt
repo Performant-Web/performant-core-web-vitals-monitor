@@ -27,11 +27,16 @@ This plugin sends nothing to any outside service by itself. The Pages tab shows 
 
 Open Tools → Core Web Vitals, press "Copy diagnostics" at the foot of the screen, and paste the block into the support forum. It holds no key, password or visitor data.
 
+= My network is too large to uninstall in one go. What do I do? =
+
+On a large multisite network, run `wp performant-vitals cleanup --network` before deleting the plugin. It removes the plugin's data from every site, 100 sites at a time (sites with "Keep data when the plugin is deleted" keep their measurements and change log), and asks first unless you add `--yes`. The plugin then does nothing on any site until you delete it, or deactivate and activate it again to start over.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
 * WP-CLI: `wp performant-vitals status`, `wp performant-vitals measuring <on|off>`, `wp performant-vitals list` (pages or templates, table, JSON or CSV) and `wp performant-vitals changes [--days=<n>] [--format=<table|json|csv>]` (the change log, newest day first, with each day's result; `happened` is UTC; 90 days by default, 1 to 400), with exit codes 0, 1 (a table is missing) and 2 (a wrong argument).
+* WP-CLI: `wp performant-vitals cleanup --network` removes the plugin's data from every site of a multisite network; the plugin then stays dormant (every other command exits 1) until it is activated again.
 * Copy diagnostics at the foot of the screen, and the plugin's section in Site Health → Info: settings, counts, jobs and the latest log lines, never the Google key.
 * Tools → Core Web Vitals → Changes: change days, newest first, each with its rows, a before-and-after comparison, and a form to add or delete your own dated notes.
 * Tools → Core Web Vitals → Overview: a 90-day timeline, one small chart each for LCP, INP and CLS, with the good and poor lines and a mark on each day with a change.

@@ -280,4 +280,133 @@ class LifecycleUninstallTest extends WP_UnitTestCase {
 		wpmu_delete_blog( $id, true );
 		$this->assertFalse( Lifecycle::table_exists( $table ) );
 	}
+
+	/**
+	 * Three sites set up, the second with "Keep data"; returns their ids.
+	 *
+	 * @return int[]
+	 */
+	private function three_sites(): array {
+		$ids = array( get_current_blog_id(), self::factory()->blog->create(), self::factory()->blog->create() );
+		foreach ( $ids as $n => $id ) {
+			switch_to_blog( $id );
+			Lifecycle::install();
+			Events::record( 'daily' );
+			update_option( 'perfvitals_crux_key', 'k' );
+			if ( 1 === $n ) {
+				update_option( 'perfvitals_keep_data', '1' );
+			}
+			wp_schedule_event( time() + 3600, 'daily', 'perfvitals_test_job' );
+			restore_current_blog();
+		}
+		return $ids;
+	}
+
+	/**
+	 * A multisite-only test: cleanup_network() is uninstall on every site, then the network option.
+	 *
+	 * @group ms-required
+	 */
+	public function test_cleanup_network_honours_keep_data() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$ids = $this->three_sites();
+
+		$this->assertSame( 3, Lifecycle::cleanup_network() );
+
+		$this->assertTrue( Lifecycle::dormant() );
+		foreach ( $ids as $n => $id ) {
+			switch_to_blog( $id );
+			foreach ( Lifecycle::OPTIONS as $option ) {
+				$this->assertFalse( get_option( $option, false ), "$option on site $id" );
+			}
+			foreach ( _get_cron_array() as $events ) {
+				foreach ( array_keys( $events ) as $hook ) {
+					$this->assertStringStartsNotWith( 'perfvitals_', $hook, "site $id" );
+				}
+			}
+			$kept = 1 === $n;
+			$this->assertSame( $kept, Lifecycle::table_exists( Lifecycle::table( 'daily' ) ), "site $id" );
+			$this->assertSame( $kept, Lifecycle::table_exists( Lifecycle::table( 'changes' ) ), "site $id" );
+			$this->assertSame( $kept, (bool) get_option( 'perfvitals_events', false ), "site $id" );
+			Lifecycle::uninstall_site( true );
+			restore_current_blog();
+		}
+		delete_network_option( null, 'perfvitals_cleaned' );
+	}
+
+	/**
+	 * A multisite-only test: while dormant nothing is set up, noted, stored or worked on.
+	 *
+	 * @group ms-required
+	 */
+	public function test_dormant_network_does_nothing() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		Lifecycle::cleanup_network();
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		grant_super_admin( $admin );
+		wp_set_current_user( $admin );
+
+		ob_start();
+		\Performant\CoreWebVitalsMonitor\Admin\Screen::render();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( esc_html( Lifecycle::dormant_message() ), $html );
+		$this->assertStringNotContainsString( 'nav-tab', $html );
+
+		do_action( 'rest_api_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own hook.
+		$request = new \WP_REST_Request( 'POST', '/performant-vitals/v1/measuring' );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( '{"on":true}' );
+		$response = rest_do_request( $request );
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertSame( 'perfvitals_cleaned', $response->get_data()['code'] );
+		$this->assertFalse( get_option( 'perfvitals_measuring', false ) );
+
+		add_filter( 'pre_site_option_active_sitewide_plugins', static fn() => array( plugin_basename( PERFVITALS_FILE ) => time() ) );
+		$id = self::factory()->blog->create();
+		switch_to_blog( $id );
+		$this->assertFalse( Lifecycle::table_exists( Lifecycle::table( 'daily' ) ) );
+		restore_current_blog();
+
+		do_action( 'activated_plugin', 'hello.php' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own hook.
+		$this->assertFalse( get_option( 'perfvitals_state', false ) );
+		foreach ( (array) _get_cron_array() as $events ) {
+			foreach ( array_keys( $events ) as $hook ) {
+				$this->assertStringStartsNotWith( 'perfvitals_', $hook );
+			}
+		}
+		$this->assertFalse( Lifecycle::table_exists( Lifecycle::table( 'daily' ) ) );
+
+		global $wpdb;
+		Lifecycle::dormant(); // WordPress caches the two reads it makes, as on any request.
+		$before = $wpdb->num_queries;
+		$this->assertFalse( \Performant\CoreWebVitalsMonitor\Jobs\Daily::run(), 'finished: no more work' );
+		$this->assertSame( $before, $wpdb->num_queries );
+		delete_network_option( null, 'perfvitals_cleaned' );
+	}
+
+	/**
+	 * A multisite-only test: activating again clears the cleaned state.
+	 *
+	 * @group ms-required
+	 */
+	public function test_activation_ends_dormancy() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		Lifecycle::cleanup_network();
+		Lifecycle::ensure_site();
+		$this->assertFalse( Lifecycle::table_exists( Lifecycle::table( 'daily' ) ) );
+
+		Lifecycle::activate( true );
+
+		$this->assertFalse( get_network_option( null, 'perfvitals_cleaned' ) );
+		$this->assertFalse( Lifecycle::dormant() );
+		Lifecycle::ensure_site();
+		$this->assertTrue( Lifecycle::table_exists( Lifecycle::table( 'daily' ) ) );
+		Lifecycle::uninstall_site( true );
+	}
 }

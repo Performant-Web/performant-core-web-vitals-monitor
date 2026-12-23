@@ -137,8 +137,12 @@ final class Screen {
 		if ( ! current_user_can( self::capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'performant-core-web-vitals-monitor' ), '', array( 'response' => 403 ) );
 		}
-		$current = self::current_tab();
 		echo '<div class="wrap"><h1>' . esc_html__( 'Core Web Vitals', 'performant-core-web-vitals-monitor' ) . '</h1>';
+		if ( Lifecycle::dormant() ) {
+			echo '<p>' . esc_html( Lifecycle::dormant_message() ) . '</p></div>';
+			return;
+		}
+		$current = self::current_tab();
 		echo Status::render(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
 		echo '<nav class="nav-tab-wrapper">';
 		foreach ( self::tabs() as $slug => $label ) {
