@@ -150,4 +150,132 @@ class DailyTest extends WP_UnitTestCase {
 		$schedule = wp_get_scheduled_event( 'perfvitals_job_pause_check_recurring' );
 		$this->assertSame( 900, $schedule->interval );
 	}
+
+	private function table(): string {
+		return Lifecycle::table( 'daily' );
+	}
+
+	private function day_ago( int $days ): string {
+		return ( new \DateTimeImmutable( 'today', wp_timezone() ) )->modify( "-{$days} days" )->format( 'Y-m-d' );
+	}
+
+	private function put( string $day, string $key, string $template, int $views, int $l0 = 0, string $device = 'phone' ): void {
+		global $wpdb;
+		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$this->table(),
+			array(
+				'day'      => $day,
+				'page_key' => $key,
+				'template' => $template,
+				'device'   => $device,
+				'views'    => $views,
+				'l0'       => $l0,
+			)
+		);
+	}
+
+	private function clear(): void {
+		global $wpdb;
+		$wpdb->query( "DELETE FROM {$this->table()}" ); // phpcs:ignore WordPress.DB
+		Lifecycle::update_state( array( 'rowcap_deleted' => null ) );
+	}
+
+	private function finish(): void {
+		$guard = 0;
+		while ( Daily::run() && ++$guard < 50 ) {
+			continue;
+		}
+	}
+
+	private function count_of( string $where = '1=1' ): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$this->table()} WHERE {$where}" ); // phpcs:ignore WordPress.DB
+	}
+
+	private function totals( string $day ): array {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( "SELECT SUM(views) v, SUM(l0) l FROM {$this->table()} WHERE day = %s", $day ), ARRAY_A ); // phpcs:ignore WordPress.DB
+	}
+
+	public function test_fold_keeps_the_top_thousand_and_the_totals() {
+		global $wpdb;
+		$this->clear();
+		$day = $this->day_ago( 1 );
+		for ( $n = 0; $n < 1000; $n++ ) {
+			$this->put( $day, sprintf( 'k%04d', $n ), 'single:post', 5, 1 );
+		}
+		$this->put( $day, 'z1', 'single:post', 4, 2 );
+		$this->put( $day, 'z2', 'single:post', 3, 3 );
+		$this->put( $day, 'z3', 'single:page', 2, 4 );
+		$before = $this->totals( $day );
+		$this->finish();
+		$this->assertSame( 1002, $this->count_of( $wpdb->prepare( 'day = %s', $day ) ) );
+		$this->assertSame( 0, $this->count_of( "page_key LIKE 'z%'" ) );
+		$post = $wpdb->get_row( "SELECT views, l0 FROM {$this->table()} WHERE page_key = 'other' AND template = 'single:post'", ARRAY_A ); // phpcs:ignore WordPress.DB
+		$this->assertSame( array( '7', '5' ), array_values( $post ) );
+		$page = $wpdb->get_row( "SELECT views FROM {$this->table()} WHERE page_key = 'other' AND template = 'single:page'", ARRAY_A ); // phpcs:ignore WordPress.DB
+		$this->assertSame( '2', $page['views'] );
+		$this->assertSame( $before, $this->totals( $day ) );
+		$this->finish();
+		$this->assertSame( $before, $this->totals( $day ) );
+		$this->assertSame( 1002, $this->count_of() );
+	}
+
+	public function test_exactly_the_limit_folds_nothing() {
+		$this->clear();
+		$day = $this->day_ago( 1 );
+		for ( $n = 0; $n < 1000; $n++ ) {
+			$this->put( $day, sprintf( 'k%04d', $n ), 't', 1 );
+		}
+		$this->put( $day, 'other', 't', 9 );
+		$this->finish();
+		$this->assertSame( 1001, $this->count_of() );
+	}
+
+	public function test_retention_keeps_ninety_days_and_floors_the_filter_at_56() {
+		$this->clear();
+		$this->put( $this->day_ago( 91 ), 'a', 't', 1 );
+		$this->put( $this->day_ago( 90 ), 'b', 't', 1 );
+		$this->finish();
+		$this->assertSame( 1, $this->count_of() );
+		$this->assertSame( 1, $this->count_of( "page_key = 'b'" ) );
+
+		$this->put( $this->day_ago( 57 ), 'c', 't', 1 );
+		$this->put( $this->day_ago( 56 ), 'd', 't', 1 );
+		add_filter( 'perfvitals_keep_days', static fn () => 10 );
+		$this->finish();
+		remove_all_filters( 'perfvitals_keep_days' );
+		$this->assertSame( 0, $this->count_of( "page_key = 'c'" ) );
+		$this->assertSame( 1, $this->count_of( "page_key = 'd'" ) );
+	}
+
+	public function test_row_cap_deletes_the_oldest_day_and_sets_then_clears_the_flag() {
+		$this->clear();
+		foreach ( array( 3, 2, 1 ) as $ago ) {
+			for ( $n = 0; $n < 50; $n++ ) {
+				$this->put( $this->day_ago( $ago ), "k{$n}", 't', 1 );
+			}
+		}
+		add_filter( 'perfvitals_max_rows', static fn () => 100 );
+		$this->finish();
+		$this->assertSame( 100, $this->count_of() );
+		$this->assertSame( 0, $this->count_of( $GLOBALS['wpdb']->prepare( 'day = %s', $this->day_ago( 3 ) ) ) );
+		$this->assertSame( 100, Lifecycle::state()['rowcap_deleted'] );
+		$this->finish();
+		remove_all_filters( 'perfvitals_max_rows' );
+		$this->assertArrayNotHasKey( 'rowcap_deleted', Lifecycle::state() );
+	}
+
+	public function test_event_carries_folded_and_deleted_and_nothing_to_do_is_cheap() {
+		global $wpdb;
+		$this->clear();
+		$this->put( $this->day_ago( 100 ), 'a', 't', 1 );
+		$this->finish();
+		$event = Events::recent( 50, 'event' )[0];
+		$this->assertSame( 1, $event['data']['deleted'] );
+		$this->assertSame( 0, $event['data']['folded'] );
+		$before = $wpdb->num_queries;
+		$this->assertFalse( Daily::run() );
+		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
+	}
 }

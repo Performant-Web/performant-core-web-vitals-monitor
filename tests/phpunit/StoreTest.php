@@ -180,4 +180,21 @@ class StoreTest extends WP_UnitTestCase {
 			Lifecycle::install();
 		}
 	}
+
+	public function test_fold_does_at_most_five_hundred_rows_a_call_and_keeps_totals() {
+		global $wpdb;
+		$table = Lifecycle::table( 'daily' );
+		for ( $n = 0; $n < 2400; $n++ ) {
+			$wpdb->insert( $table, array( 'day' => self::DAY, 'page_key' => sprintf( 'k%04d', $n ), 'template' => 't', 'device' => 'phone', 'views' => 2 ) ); // phpcs:ignore WordPress.Arrays, WordPress.DB.DirectDatabaseQuery
+		}
+		$this->assertSame( self::DAY, Store::day_to_fold( '2026-12-02', 1000 ) );
+		$this->assertTrue( Store::fold( self::DAY, 1000, 0.0 ) );
+		$this->assertSame( 500, Store::rows_changed() );
+		$this->assertSame( 1901, count( $this->rows() ) );
+		$this->assertTrue( Store::fold( self::DAY, 1000, 0.0 ) );
+		$this->assertFalse( Store::fold( self::DAY, 1000, 0.0 ) );
+		$this->assertSame( 1001, count( $this->rows() ) );
+		$this->assertSame( 4800, Store::views_on( self::DAY ) );
+		$this->assertNull( Store::day_to_fold( '2026-12-02', 1000 ) );
+	}
 }
