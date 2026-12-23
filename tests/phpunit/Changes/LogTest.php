@@ -193,4 +193,19 @@ class LogTest extends WP_UnitTestCase {
 		$this->assertStringEndsWith( "; the exact time isn't known", $text );
 		$this->assertSame( '', Log::time( $row ) );
 	}
+
+	public function test_rows_between_is_ordered_and_bounded(): void {
+		$b = $this->seed( $this->day( -2 ), gmdate( 'Y-m-d H:i:s', 2000000000 ) );
+		$a = $this->seed( $this->day( -2 ), gmdate( 'Y-m-d H:i:s', 1900000000 ) );
+		$c = $this->seed( $this->day( -1 ), gmdate( 'Y-m-d H:i:s', 1800000000 ) );
+		$this->seed( $this->day( -5 ), gmdate( 'Y-m-d H:i:s', 1700000000 ) );
+		$ids = array_map( 'intval', array_column( Log::rows_between( $this->day( -2 ), $this->day( -1 ) ), 'id' ) );
+		$this->assertSame( array( $c, $a, $b ), $ids );
+	}
+
+	public function test_rows_between_without_the_table_is_empty(): void {
+		global $wpdb;
+		$wpdb->query( 'DROP TABLE ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
+		$this->assertSame( array(), Log::rows_between( '2020-01-01', '2030-01-01' ) );
+	}
 }

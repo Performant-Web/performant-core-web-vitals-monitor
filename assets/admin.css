@@ -17,3 +17,10 @@
 .perfvitals-note-form{margin:12px 0}
 .perfvitals-note-form input,.perfvitals-note-form label{margin-right:8px}
 .perfvitals-change-rows{list-style:disc;margin-left:20px}
+.perfvitals-timeline h3{margin:16px 0 4px}
+.perfvitals-chart{display:block;width:100%;max-width:720px;height:auto;background:#fff;border:1px solid #c3c4c7}
+.perfvitals-chart .perfvitals-line{fill:none;stroke:#2271b1;stroke-width:2}
+.perfvitals-chart .perfvitals-good,.perfvitals-chart .perfvitals-poor{stroke-dasharray:4 4;stroke-width:1}
+.perfvitals-chart .perfvitals-good{stroke:#00a32a}
+.perfvitals-chart .perfvitals-poor{stroke:#d63638}
+.perfvitals-chart .perfvitals-mark{stroke:#50575e;stroke-width:2}

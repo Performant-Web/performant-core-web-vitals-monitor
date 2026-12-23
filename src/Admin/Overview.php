@@ -103,7 +103,7 @@ final class Overview {
 			/* translators: %d: percent of visits measured. */
 			$out .= '<p>' . esc_html( sprintf( __( 'Measuring %d%% of visits.', 'performant-core-web-vitals-monitor' ), \Performant\CoreWebVitalsMonitor\Sampling::rate() ) ) . '</p>';
 		}
-		return $out;
+		return $out . Timeline::render( self::device() );
 	}
 
 	/**
