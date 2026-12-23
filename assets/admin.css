@@ -11,3 +11,5 @@
 .perfvitals-bar-good{background:#00a32a}
 .perfvitals-bar-needs-improvement{background:#dba617}
 .perfvitals-bar-poor{background:#d63638}
+.perfvitals-filters select{margin-right:8px}
+.perfvitals-paging{margin:12px 0}

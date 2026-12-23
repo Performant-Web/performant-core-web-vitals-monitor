@@ -13,10 +13,19 @@ See how fast your pages are for real visitors, by page and template, with every 
 
 Performant Core Web Vitals Monitor is in development and not yet released.
 
+== External services ==
+
+This plugin sends nothing to any outside service by itself. The Pages tab shows a "Test in PageSpeed Insights" link for each page. It is an ordinary link that opens in a new tab only when you click it, and the site sends nothing. When you click it, your browser opens Google's PageSpeed Insights (pagespeed.web.dev) and asks it to test that page's address.
+
+* Service: Google PageSpeed Insights, https://pagespeed.web.dev
+* Data: the page's address, sent by your browser when you click the link.
+* [Google Terms of Service](https://policies.google.com/terms), [Google Privacy Policy](https://policies.google.com/privacy)
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
 * Tools → Core Web Vitals: the "Measure real visitors" switch with a Test of the measurement address, and a "Keep data when the plugin is deleted" box.
 * The change log: notes you add with a date (up to 90 days back) are kept in their own table, and the daily job trims it to 2,000 rows and 400 days.
+* The Pages tab: the 1,000 most visited pages, 50 a page, with template and rating filters, two orders, each page's name and link, and View page and Test in PageSpeed Insights.
 * The Overview tab: Window and Device filters and one card per metric for the whole site, with the rating, the share of good, average and poor visits and the previous figure.

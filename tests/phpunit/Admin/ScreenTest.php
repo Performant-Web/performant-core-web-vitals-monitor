@@ -206,4 +206,78 @@ class ScreenTest extends WP_UnitTestCase {
 		Screen::templates_html();
 		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
 	}
+
+	private function pages( string $scenario, array $get = array() ): string {
+		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
+		Lab::load( $scenario );
+		$_GET = $get;
+		return Screen::pages_html();
+	}
+
+	private function rows_in( string $html ): int {
+		return substr_count( $html, '<tr><td>' );
+	}
+
+	public function test_pages_paging_and_filters() {
+		$html = $this->pages( 'pages-1200' );
+		$this->assertSame( 50, $this->rows_in( $html ) );
+		$this->assertStringContainsString( 'Page 1 of 20 (1,000 pages in all)', $html );
+		$_GET = array( 'template' => 'single:page' );
+		$html = Screen::pages_html();
+		$this->assertStringContainsString( 'Page 1 of 4 (200 pages in all)', $html );
+		$_GET = array( 'orderby' => 'visits', 'paged' => '99' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		$this->assertStringContainsString( 'Page 20 of 20', Screen::pages_html() );
+		$_GET = array( 'orderby' => 'visits' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		$this->assertStringContainsString( '2,000', Screen::pages_html() );
+		$_GET = array( 'rating' => 'poor' );
+		$this->assertStringContainsString( 'Nothing was measured for this period, device and filter.', Screen::pages_html() );
+		$_GET = array( 'rating' => 'none' );
+		$this->assertStringContainsString( '1,000 pages in all', Screen::pages_html() );
+	}
+
+	public function test_pages_names_and_actions() {
+		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
+		$live  = self::factory()->post->create( array( 'post_title' => 'Live one' ) );
+		$draft = self::factory()->post->create( array( 'post_title' => 'Hidden one', 'post_status' => 'draft' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		$day   = static fn ( string $key, string $template ): array => array( 'days_ago' => 2, 'page_key' => $key, 'template' => $template, 'device' => 'phone', 'views' => 30, 'counts' => array( 'l2' => 30 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		Lab::load_rows( array( 'daily' => array( $day( 'post:' . $live, 'single:post' ), $day( 'post:' . $draft, 'single:post' ), $day( 'post:77777', 'single:post' ), $day( 'other', 'single:post' ), $day( 'date', 'date' ) ) ) );
+		$html  = Screen::pages_html();
+		$this->assertStringContainsString( '(deleted) post:77777', $html );
+		$this->assertStringContainsString( '(unpublished) Hidden one', $html );
+		$this->assertStringContainsString( 'Other pages (Post)', $html );
+		$this->assertStringContainsString( 'Date archives', $html );
+		$this->assertSame( 1, substr_count( $html, 'View page' ) );
+		$link = get_permalink( $live );
+		$this->assertStringContainsString( 'href="' . esc_url( Screen::PSI_URL . rawurlencode( $link ) ) . '"', $html );
+		$this->assertStringContainsString( 'href="' . esc_url( $link ) . '"', $html );
+	}
+
+	public function test_pages_device_and_window() {
+		$html = $this->pages( 'pages-1200', array( 'device' => 'desktop' ) );
+		$this->assertStringContainsString( 'Nothing was measured for this period, device and filter.', $html );
+		$this->assertStringContainsString( 'Page 1 of 20', $this->pages( 'pages-1200', array( 'device' => 'phone' ) ) );
+		$old = $this->pages( 'pages-1200', array( 'window' => '7' ) );
+		$this->assertStringContainsString( 'Page 1 of 20', $old );
+		Lab::load_rows( array( 'daily' => array( array( 'days_ago' => 10, 'page_key' => 'home', 'template' => 'home', 'device' => 'phone', 'views' => 25, 'counts' => array( 'l3' => 25 ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		$_GET = array( 'window' => '7' );
+		$html = Screen::pages_html();
+		$this->assertStringContainsString( 'Nothing was measured for this period, device and filter.', $html );
+		$this->assertSame( 1, substr_count( $html, '<tr><td colspan' ) );
+	}
+
+	public function test_pages_query_budget() {
+		global $wpdb;
+		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
+		Lab::load( 'pages-1200' );
+		$wpdb->save_queries = true;
+		$wpdb->queries      = array();
+		Screen::pages_html();
+		$wpdb->save_queries = false;
+		// Queries of ours: not WordPress's lookups of the posts, terms and users named (SPEC §10).
+		$ours = array_filter(
+			$wpdb->queries,
+			static fn ( array $q ): bool => 1 !== preg_match( '/get_post\b|get_instance|_prime_|get_term|get_userdata|get_user_by/', $q[2] )
+		);
+		$this->assertLessThanOrEqual( 10, count( $ours ) );
+	}
 }

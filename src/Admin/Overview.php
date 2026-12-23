@@ -41,9 +41,10 @@ final class Overview {
 	/**
 	 * The filters as a GET form, for the three figure tabs.
 	 *
-	 * @param string $tab The current tab.
+	 * @param string $tab   The current tab.
+	 * @param string $extra More form fields, already escaped (the Pages tab's).
 	 */
-	public static function filters_html( string $tab ): string {
+	public static function filters_html( string $tab, string $extra = '' ): string {
 		$windows = array(
 			7  => __( '7 days', 'performant-core-web-vitals-monitor' ),
 			28 => __( '28 days', 'performant-core-web-vitals-monitor' ),
@@ -70,6 +71,7 @@ final class Overview {
 					<option value="<?php echo esc_attr( $value ); ?>" <?php selected( self::device(), $value ); ?>><?php echo esc_html( $label ); ?></option>
 				<?php endforeach; ?>
 			</select>
+			<?php echo $extra; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the caller. ?>
 			<button type="submit" class="button"><?php esc_html_e( 'Filter', 'performant-core-web-vitals-monitor' ); ?></button>
 		</form>
 		<?php
