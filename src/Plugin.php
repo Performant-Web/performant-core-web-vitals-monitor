@@ -32,6 +32,7 @@ final class Plugin {
 		add_action( 'wp_initialize_site', array( Lifecycle::class, 'initialize_site' ), 11 );
 		add_action( 'wp_uninitialize_site', array( Lifecycle::class, 'uninitialize_site' ) );
 		Collect\Route::init();
+		Front\Tag::init();
 
 		/**
 		 * Fires once the plugin has booted.
