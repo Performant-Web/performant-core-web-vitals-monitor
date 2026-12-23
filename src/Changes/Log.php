@@ -187,6 +187,17 @@ final class Log {
 	}
 
 	/**
+	 * How many change rows there are: one query, 0 for a missing table.
+	 */
+	public static function count_rows(): int {
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors( true );
+		$count    = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
+		$wpdb->suppress_errors( $suppress );
+		return $count;
+	}
+
+	/**
 	 * How many days have a change.
 	 */
 	public static function count_days(): int {
