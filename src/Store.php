@@ -66,6 +66,67 @@ final class Store {
 	}
 
 	/**
+	 * Summed counters over a range of days (F4): one query, any grouping.
+	 *
+	 * Each row has `views` and every counter column as ints, plus `template` and `page_key` for the
+	 * groupings that have them. A missing table or a failed query reads as no rows.
+	 *
+	 * @param string               $from   First Y-m-d day.
+	 * @param string               $to     Last Y-m-d day.
+	 * @param string               $device all, phone or desktop.
+	 * @param string               $group  site, template or page.
+	 * @param array<string,string> $where  Equality filters on template and/or page_key.
+	 * @param array<int,string[]>  $pairs  When not empty, only these [page_key, template] pairs.
+	 * @param int                  $limit  When above 0, the most viewed groups first, this many (ties by page key, template).
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function sums( string $from, string $to, string $device, string $group, array $where = array(), array $pairs = array(), int $limit = 0 ): array {
+		global $wpdb;
+		if ( ! self::valid_day( $from ) || ! self::valid_day( $to ) ) {
+			return array();
+		}
+		$keys   = array( 'site' => '', 'template' => 'template', 'page' => 'page_key, template' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$sums   = implode( ', ', array_map( static fn ( string $c ): string => "SUM({$c}) AS {$c}", Lifecycle::counter_columns() ) );
+		$select = ( '' === $keys[ $group ] ? '' : $keys[ $group ] . ', ' ) . "SUM(views) AS views, {$sums}";
+		$sql    = 'SELECT ' . $select . ' FROM ' . Lifecycle::table( 'daily' ) . ' WHERE day BETWEEN %s AND %s';
+		$args   = array( $from, $to );
+		if ( 'all' !== $device ) {
+			$sql   .= ' AND device = %s';
+			$args[] = $device;
+		}
+		foreach ( array_intersect_key( $where, array( 'template' => 1, 'page_key' => 1 ) ) as $column => $value ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+			$sql   .= " AND {$column} = %s";
+			$args[] = $value;
+		}
+		if ( array() !== $pairs ) {
+			$sql .= ' AND (page_key, template) IN (' . implode( ', ', array_fill( 0, count( $pairs ), '(%s, %s)' ) ) . ')';
+			$args = array_merge( $args, ...$pairs );
+		}
+		if ( 'site' !== $group ) {
+			$sql .= ' GROUP BY ' . $keys[ $group ] . ' HAVING SUM(views) > 0';
+		}
+		if ( $limit > 0 ) {
+			$sql   .= ' ORDER BY SUM(views) DESC, page_key ASC, template ASC LIMIT %d';
+			$args[] = $limit;
+		}
+
+		$suppress = $wpdb->suppress_errors( true );
+		$rows     = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders, WordPress.DB.DirectDatabaseQuery -- Names come from fixed lists; every value is a placeholder.
+		$wpdb->suppress_errors( $suppress );
+
+		$ints = array_merge( array( 'views' ), Lifecycle::counter_columns() );
+		return array_map(
+			static function ( array $row ) use ( $ints ): array {
+				foreach ( $ints as $column ) {
+					$row[ $column ] = (int) ( $row[ $column ] ?? 0 );
+				}
+				return $row;
+			},
+			is_array( $rows ) ? $rows : array()
+		);
+	}
+
+	/**
 	 * Rows changed by the last fold(), delete_before() or delete_oldest_day() call.
 	 *
 	 * @var int
