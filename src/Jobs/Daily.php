@@ -7,6 +7,7 @@
 
 namespace Performant\CoreWebVitalsMonitor\Jobs;
 
+use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Core\Jobs;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
@@ -107,7 +108,7 @@ final class Daily {
 	}
 
 	/**
-	 * The tidy steps in SPEC F3's order: fold, retention, row cap.
+	 * The tidy steps in SPEC F3's order: fold, retention, row cap, change log trim.
 	 *
 	 * @return callable[]
 	 */
@@ -116,6 +117,7 @@ final class Daily {
 			array( self::class, 'fold_step' ),
 			array( self::class, 'retention_step' ),
 			array( self::class, 'row_cap_step' ),
+			array( Log::class, 'trim' ),
 		);
 	}
 

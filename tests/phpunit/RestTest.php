@@ -96,4 +96,32 @@ class RestTest extends WP_UnitTestCase {
 		$status = Jobs::status( 'pause_check' );
 		return empty( $status['scheduled'] ) ? null : 'pause_check';
 	}
+
+	public function test_note_routes_are_gated() {
+		foreach ( array( 'POST' => '/changes/note', 'DELETE' => '/changes/note/1' ) as $method => $path ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+			wp_set_current_user( 0 );
+			$this->assertSame( 401, rest_do_request( new WP_REST_Request( $method, '/performant-vitals/v1' . $path ) )->get_status() );
+			wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+			$this->assertSame( 403, rest_do_request( new WP_REST_Request( $method, '/performant-vitals/v1' . $path ) )->get_status() );
+		}
+	}
+
+	public function test_notes_add_and_delete() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$added = $this->post( '/changes/note', array( 'text' => 'moved host' ) );
+		$this->assertSame( 201, $added->get_status() );
+		$row = $added->get_data();
+		$this->assertSame( 'note', $row['kind'] );
+		$this->assertSame( 'moved host', $row['name'] );
+
+		$this->assertSame( 400, $this->post( '/changes/note', array( 'text' => str_repeat( 'a', 201 ) ) )->get_status() );
+		$this->assertSame( 400, $this->post( '/changes/note', array( 'text' => 'x', 'date' => gmdate( 'Y-m-d', time() + 3 * DAY_IN_SECONDS ) ) )->get_status() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( 400, $this->post( '/changes/note', array() )->get_status() );
+
+		$delete = rest_do_request( new WP_REST_Request( 'DELETE', '/performant-vitals/v1/changes/note/' . $row['id'] ) );
+		$this->assertSame( 200, $delete->get_status() );
+		$this->assertSame( array( 'deleted' => true ), $delete->get_data() );
+		$again = rest_do_request( new WP_REST_Request( 'DELETE', '/performant-vitals/v1/changes/note/' . $row['id'] ) );
+		$this->assertSame( 404, $again->get_status() );
+	}
 }
