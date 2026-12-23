@@ -208,4 +208,10 @@ class StoreTest extends WP_UnitTestCase {
 		$this->assertSame( 4, Store::views_between( '2026-12-01', '2026-12-03' ) );
 		$this->assertSame( '2026-12-04', Store::latest_day() );
 	}
+
+	public function test_has_rows() {
+		$this->assertFalse( Store::has_rows() );
+		Store::add_sample( self::DAY, 'home', 'front', 'phone', array( 'l' => 1 ) );
+		$this->assertTrue( Store::has_rows() );
+	}
 }

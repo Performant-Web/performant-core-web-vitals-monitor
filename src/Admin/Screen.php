@@ -89,6 +89,7 @@ final class Screen {
 		if ( 'tools_page_' . self::SLUG !== $hook_suffix ) {
 			return;
 		}
+		wp_enqueue_style( 'perfvitals-admin', plugins_url( 'assets/admin.css', PERFVITALS_FILE ), array(), PERFVITALS_VERSION );
 		wp_enqueue_script( 'perfvitals-admin', plugins_url( 'assets/admin.js', PERFVITALS_FILE ), array( 'wp-api-fetch' ), PERFVITALS_VERSION, true );
 		wp_localize_script(
 			'perfvitals-admin',
@@ -127,16 +128,22 @@ final class Screen {
 		foreach ( self::tabs() as $slug => $label ) {
 			$url = add_query_arg(
 				array(
-					'page' => self::SLUG,
-					'tab'  => $slug,
+					'page'   => self::SLUG,
+					'tab'    => $slug,
+					'window' => Overview::window(),
+					'device' => Overview::device(),
 				),
 				admin_url( 'tools.php' )
 			);
 			printf( '<a href="%s" class="nav-tab%s">%s</a>', esc_url( $url ), $slug === $current ? ' nav-tab-active' : '', esc_html( $label ) );
 		}
 		echo '</nav>';
+		if ( in_array( $current, array( 'overview', 'pages', 'templates' ), true ) ) {
+			echo Overview::filters_html( $current ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
+		}
 		if ( 'overview' === $current ) {
 			echo self::switch_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
+			echo Overview::html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
 		}
 		echo self::keep_data_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
 		echo '</div>';
