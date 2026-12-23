@@ -124,3 +124,33 @@ export function collectBlocker( on: boolean ): void {
 			: 'rm -f wp-content/mu-plugins/perfvitals-collect-blocker.php'
 	);
 }
+
+/**
+ * The site language: `de_DE` with a test-only German translation of our domain
+ * (tests/e2e/fixtures/performant-core-web-vitals-monitor-de_DE.l10n.php), or back to English with the file removed.
+ */
+export function siteLanguage( locale: 'de_DE' | 'en_US' ): void {
+	// WordPress accepts a site language only if core has a translation file for it: the same file stands in.
+	const fixture = 'wp-content/plugins/performant-core-web-vitals-monitor/tests/e2e/fixtures/performant-core-web-vitals-monitor-de_DE.l10n.php';
+	testsCli(
+		locale === 'de_DE'
+			? `mkdir -p wp-content/languages/plugins && cp ${ fixture } wp-content/languages/plugins/ && cp ${ fixture } wp-content/languages/de_DE.l10n.php && wp option update WPLANG de_DE`
+			: "wp option update WPLANG '' && rm -f wp-content/languages/plugins/performant-core-web-vitals-monitor-de_DE.l10n.php wp-content/languages/de_DE.l10n.php"
+	);
+}
+
+/** Create or delete a test account with a role (names and roles from the spec's own constants). */
+export function roleAccount( action: 'create' | 'delete', login: string, role = 'subscriber', password = '' ): void {
+	testsCli(
+		action === 'create'
+			? `wp user create ${ login } ${ login }@example.com --role=${ role.replace( /[^a-z_]/g, '' ) } --user_pass=${ password }`
+			: `wp user delete ${ login } --yes`
+	);
+}
+
+/** Our stored state as one string: every perfvitals_* option and the change-log row count. */
+export function ourState(): string {
+	return testsCli(
+		`wp eval 'global $wpdb; $o = $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE \\"perfvitals\\\\_%\\" ORDER BY option_name" ); $t = $wpdb->prefix . "perfvitals_changes"; $n = $wpdb->get_var( "SHOW TABLES LIKE \\"$t\\"" ) ? $wpdb->get_var( "SELECT COUNT(*) FROM $t" ) : "none"; echo wp_json_encode( array( $o, $n ) );'`
+	);
+}

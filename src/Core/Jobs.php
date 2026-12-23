@@ -186,6 +186,30 @@ final class Jobs {
 	}
 
 	/**
+	 * Forget Action Scheduler's record of our group: its finished and canceled runs, their log lines and the
+	 * group row. Action Scheduler keeps them after unscheduling, so without this uninstall leaves rows of ours.
+	 * Direct queries: Action Scheduler has no API to delete a group, and may not be loaded at uninstall.
+	 */
+	public static function forget_group(): void {
+		global $wpdb;
+		$groups = $wpdb->prefix . 'actionscheduler_groups';
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The tables are Action Scheduler's, by name.
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $groups ) ) ) !== $groups ) {
+			return;
+		}
+		$group = $wpdb->get_var( $wpdb->prepare( "SELECT group_id FROM {$groups} WHERE slug = %s", self::GROUP ) );
+		if ( null === $group ) {
+			return;
+		}
+		$actions = $wpdb->prefix . 'actionscheduler_actions';
+		$logs    = $wpdb->prefix . 'actionscheduler_logs';
+		$wpdb->query( $wpdb->prepare( "DELETE l FROM {$logs} l INNER JOIN {$actions} a ON a.action_id = l.action_id WHERE a.group_id = %d", $group ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$actions} WHERE group_id = %d", $group ) );
+		$wpdb->delete( $groups, array( 'group_id' => (int) $group ) );
+		// phpcs:enable
+	}
+
+	/**
 	 * Where a job stands.
 	 *
 	 * @param string $name Job name.

@@ -8,7 +8,9 @@ const PLUGIN = 'performant-core-web-vitals-monitor/performant-core-web-vitals-mo
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const OURS: Entry[] = [
+	{ key: 'tools.php → tools.php?page=performant-core-web-vitals-monitor', label: 'Core Web Vitals' },
+];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );

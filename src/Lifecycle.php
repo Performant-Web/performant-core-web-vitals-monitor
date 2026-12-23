@@ -223,6 +223,7 @@ final class Lifecycle {
 		$keep = (bool) get_option( 'perfvitals_keep_data', false );
 
 		self::unschedule_everything();
+		Jobs::forget_group();
 
 		foreach ( self::OPTIONS as $option ) {
 			delete_option( $option );

@@ -5,7 +5,7 @@ import { submitLoginForm } from './login';
 // The org pain suite's main flow (QUALITY §3): log in and edit a page in the block editor. The PR that
 // adds the plugin's screen sets OUR_SCREEN to its path (Tools → Core Web Vitals, §9), and the flow opens it too.
 export const PLUGIN = 'performant-core-web-vitals-monitor/performant-core-web-vitals-monitor';
-export const OUR_SCREEN: string | null = null;
+export const OUR_SCREEN = '/wp-admin/tools.php?page=performant-core-web-vitals-monitor';
 
 type Fixtures = { browser: Browser; page: Page; admin: Admin; editor: Editor; requestUtils: RequestUtils };
 
@@ -36,7 +36,7 @@ async function editPage( { page, admin, editor, requestUtils }: Fixtures, title:
 export async function mainFlow( fixtures: Fixtures, ourScreen = true ): Promise< void > {
 	await logIn( fixtures.browser );
 	await editPage( fixtures, `Main flow page ${ Date.now() }` );
-	if ( ourScreen && OUR_SCREEN ) {
+	if ( ourScreen ) {
 		const response = await fixtures.page.goto( OUR_SCREEN );
 		expect( response?.status(), 'our screen loads' ).toBe( 200 );
 	}
