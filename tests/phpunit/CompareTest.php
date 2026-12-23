@@ -121,7 +121,7 @@ class CompareTest extends WP_UnitTestCase {
 			}
 			$before = $wpdb->num_queries;
 			$got    = Compare::for_days( $days, 'all' );
-			$this->assertLessThanOrEqual( 4, $wpdb->num_queries - $before );
+			$this->assertLessThanOrEqual( 3, $wpdb->num_queries - $before );
 			$this->assertSame( $expected, $got, $scenario );
 		}
 	}

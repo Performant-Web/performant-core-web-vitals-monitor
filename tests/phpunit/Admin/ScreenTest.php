@@ -300,10 +300,13 @@ class ScreenTest extends WP_UnitTestCase {
 	}
 
 	public function test_changes_tab_device_filter() {
-		$all    = $this->changes( 'change-worse' );
-		$phones = $this->changes( 'change-worse', array( 'device' => 'phone' ) );
-		$this->assertNotSame( '', $phones );
-		$this->assertStringContainsString( 'Worse after', $all );
+		$all     = $this->changes( 'change-worse' );
+		$phones  = $this->changes( 'change-worse', array( 'device' => 'phone' ) );
+		$desktop = $this->changes( 'change-worse', array( 'device' => 'desktop' ) );
+		$this->assertStringContainsString( 'Worse after: LCP 1.9 s → 3.4 s', $all );
+		$this->assertStringContainsString( 'Worse after: LCP 1.9 s → 3.4 s', $phones );
+		// The fixture has phone visits only, so the desktop filter must not find the change.
+		$this->assertStringNotContainsString( 'Worse after', $desktop );
 	}
 
 	public function test_changes_tab_empty_state_and_escaping() {
@@ -313,10 +316,26 @@ class ScreenTest extends WP_UnitTestCase {
 		$html = Screen::changes_html();
 		$this->assertStringContainsString( 'No changes recorded yet. Updates, activations, deactivations and theme switches are listed here from', $html );
 		$this->assertStringContainsString( 'name="text"', $html );
+		// A plugin name with markup must reach the page escaped, so the test fails if esc_html() goes.
+		Log::add(
+			array(
+				'happened'  => gmdate( 'Y-m-d H:i:s' ),
+				'day'       => gmdate( 'Y-m-d' ),
+				'kind'      => 'updated',
+				'subject'   => 'plugin',
+				'slug'      => 'x/x.php',
+				'name'      => '<script>alert(1)</script> & Tom',
+				'from_text' => '1.0',
+				'to_text'   => '2.0',
+			)
+		);
+		$html = Screen::changes_html();
+		$this->assertStringNotContainsString( '<script>alert(1)', $html );
+		$this->assertStringContainsString( '&lt;script&gt;alert(1)&lt;/script&gt; &amp; Tom updated 1.0 → 2.0', $html );
 		Log::add_note( gmdate( 'Y-m-d' ), '<b>bold</b> & more' );
 		$html = Screen::changes_html();
 		$this->assertStringNotContainsString( '<b>', $html );
-		$this->assertStringContainsString( 'Note:', $html );
+		$this->assertStringContainsString( 'Note: bold &amp; more', $html );
 		$this->assertStringContainsString( 'Delete', $html );
 	}
 
@@ -348,6 +367,12 @@ class ScreenTest extends WP_UnitTestCase {
 		$page2 = Screen::changes_html();
 		$this->assertSame( 5, substr_count( $page2, '<h2>' ) );
 		$this->assertStringContainsString( 'Plugin25x', $page2 );
+		// Out of range: the last page shows its days, not the "no changes at all" text.
+		$_GET  = array( 'paged' => '3' );
+		$page3 = Screen::changes_html();
+		$this->assertStringNotContainsString( 'No changes recorded yet', $page3 );
+		$this->assertSame( 5, substr_count( $page3, '<h2>' ) );
+		$this->assertStringContainsString( 'Plugin25x', $page3 );
 	}
 
 	public function test_note_handlers_refuse_a_subscriber_and_bad_nonce() {
