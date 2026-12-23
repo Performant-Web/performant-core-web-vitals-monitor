@@ -85,7 +85,8 @@ function perfvitals_e2e_our_hooks( array $prefixes ): array {
 function perfvitals_e2e_our_routes(): array {
 	$found = array();
 	foreach ( rest_get_server()->get_routes() as $route => $endpoints ) {
-		$ours = str_starts_with( $route, '/performant-vitals/' );
+		// WordPress's own index of the namespace (GET, no callback of ours) is not an entry point.
+		$ours = '/performant-vitals/v1' !== $route && str_starts_with( $route, '/performant-vitals/' );
 		foreach ( $endpoints as $endpoint ) {
 			foreach ( array( 'callback', 'permission_callback' ) as $key ) {
 				$ours = $ours || ( isset( $endpoint[ $key ] ) && perfvitals_e2e_is_ours( $endpoint[ $key ] ) );

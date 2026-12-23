@@ -8,7 +8,9 @@ import { setPluginStatus } from '../utils/main-flow';
 // refusals: anonymous, a subscriber with their own valid nonce, and the administrator with a missing
 // or wrong one. tests/e2e/fixtures/security-probe.php lists our hooks and routes, and gives a user's
 // own nonce for an action (`nonce_for`).
-const REST: string[] = [];
+// POST /performant-vitals/v1/collect is the plugin's declared public write (SPEC §13): it takes no login and
+// answers 204 whatever happens, so the refusal checks skip it and the test below checks it instead.
+const REST: string[] = [ '/performant-vitals/v1/collect' ];
 const AJAX: string[] = [];
 const ADMIN_POST: string[] = [];
 
@@ -29,5 +31,14 @@ test.describe( 'Org pain suite: our entry points', () => {
 		expect( found.rest, 'REST routes of ours (add them to this spec)' ).toEqual( REST );
 		expect( found.ajax, 'admin-ajax actions of ours (add them to this spec)' ).toEqual( AJAX );
 		expect( found.admin_post, 'admin-post actions of ours (add them to this spec)' ).toEqual( ADMIN_POST );
+	} );
+
+	test( 'the public collect route answers an anonymous bad message with 204 and stores nothing', async ( { page } ) => {
+		const response = await page.request.post( '/index.php?rest_route=/performant-vitals/v1/collect', {
+			headers: { 'Content-Type': 'text/plain' },
+			data: '{"k":"x"}',
+		} );
+		expect( response.status() ).toBe( 204 );
+		expect( await response.text() ).toBe( '' );
 	} );
 } );
