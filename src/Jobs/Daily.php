@@ -108,7 +108,7 @@ final class Daily {
 	}
 
 	/**
-	 * The tidy steps in SPEC F3's order: fold, retention, row cap, change log trim.
+	 * The tidy steps in SPEC F3's order: fold, retention, row cap, change sweep, change log trim.
 	 *
 	 * @return callable[]
 	 */
@@ -117,6 +117,7 @@ final class Daily {
 			array( self::class, 'fold_step' ),
 			array( self::class, 'retention_step' ),
 			array( self::class, 'row_cap_step' ),
+			array( Record::class, 'sweep_step' ),
 			array( Log::class, 'trim' ),
 		);
 	}

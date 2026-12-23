@@ -37,6 +37,8 @@ final class Plugin {
 		Admin\Screen::init();
 		Jobs\PauseCheck::register();
 		Jobs\Daily::register();
+		Jobs\Record::register();
+		Changes\Recorder::init();
 
 		/**
 		 * Fires once the plugin has booted.
