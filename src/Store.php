@@ -14,6 +14,9 @@ final class Store {
 
 	const DEVICES = array( 'phone', 'desktop' );
 
+	/** Page keys folded in one run (SPEC F3). */
+	const FOLD_BATCH = 500;
+
 	/**
 	 * Count one sample: one row per (day, page key, template, device), one statement.
 	 *
@@ -60,6 +63,157 @@ final class Store {
 		$sum      = $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(views) FROM ' . Lifecycle::table( 'daily' ) . ' WHERE day = %s', $day ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The name is ours.
 		$wpdb->suppress_errors( $suppress );
 		return (int) $sum;
+	}
+
+	/**
+	 * Rows changed by the last fold(), delete_before() or delete_oldest_day() call.
+	 *
+	 * @var int
+	 */
+	private static $changed = 0;
+
+	/**
+	 * How many rows the last tidy call folded or deleted.
+	 */
+	public static function rows_changed(): int {
+		return self::$changed;
+	}
+
+	/**
+	 * The oldest day before $before_day with more than $max_keys page keys (other not counted), or null.
+	 *
+	 * @param string $before_day Y-m-d; only earlier days are looked at.
+	 * @param int    $max_keys   How many page keys a day may keep.
+	 */
+	public static function day_to_fold( string $before_day, int $max_keys ): ?string {
+		global $wpdb;
+		$table = Lifecycle::table( 'daily' );
+		$day   = self::read( $wpdb->prepare( "SELECT day FROM {$table} WHERE day < %s AND page_key <> 'other' GROUP BY day HAVING COUNT(DISTINCT page_key) > %d ORDER BY day LIMIT 1", $before_day, $max_keys ), 'var' ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery -- The name is ours.
+		return is_string( $day ) ? $day : null;
+	}
+
+	/**
+	 * Fold one batch of a day's lowest-ranked page keys into its `other` rows (SPEC F3).
+	 *
+	 * Rank is views summed over devices, highest first, ties by page key. A batch is one INSERT … SELECT and one
+	 * DELETE of the rows it read, in one transaction, so the day's totals never change.
+	 *
+	 * @param string $day      Y-m-d.
+	 * @param int    $max_keys Page keys the day keeps.
+	 * @param float  $deadline Microtime to stop at; 0 for none.
+	 * @return bool Whether the day still has keys ranked after $max_keys.
+	 * @throws \RuntimeException When a statement fails.
+	 */
+	public static function fold( string $day, int $max_keys, float $deadline ): bool {
+		global $wpdb;
+		self::$changed = 0;
+		if ( ! self::valid_day( $day ) || ( $deadline > 0 && microtime( true ) >= $deadline ) ) {
+			return $deadline > 0;
+		}
+		$table = Lifecycle::table( 'daily' );
+		$keys  = self::read( $wpdb->prepare( "SELECT page_key FROM {$table} WHERE day = %s AND page_key <> 'other' GROUP BY page_key ORDER BY SUM(views) DESC, page_key ASC LIMIT %d, %d", $day, $max_keys, self::FOLD_BATCH + 1 ), 'col' ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery -- The name is ours.
+		$more  = count( $keys ) > self::FOLD_BATCH;
+		$keys  = array_slice( $keys, 0, self::FOLD_BATCH );
+		if ( array() === $keys ) {
+			return false;
+		}
+
+		$in      = implode( ', ', array_fill( 0, count( $keys ), '%s' ) );
+		$args    = array_merge( array( $day ), $keys );
+		$columns = Lifecycle::counter_columns();
+		$sums    = implode( ', ', array_map( static fn ( string $c ): string => "SUM({$c}) AS n_{$c}", $columns ) );
+		$names   = implode( ', ', $columns );
+		$adds    = implode( ', ', array_map( static fn ( string $c ): string => "{$c} = {$c} + n_{$c}", $columns ) );
+		$fold    = "INSERT INTO {$table} (day, page_key, template, device, views, {$names}) "
+			. "SELECT s.d, 'other', s.t, s.v, s.nviews, " . implode( ', ', array_map( static fn ( string $c ): string => "s.n_{$c}", $columns ) ) . " FROM (SELECT day AS d, template AS t, device AS v, SUM(views) AS nviews, {$sums} FROM {$table} WHERE day = %s AND page_key IN ({$in}) GROUP BY day, template, device) AS s "
+			. "ON DUPLICATE KEY UPDATE views = views + nviews, {$adds}";
+		$delete  = "DELETE FROM {$table} WHERE day = %s AND page_key IN ({$in})";
+
+		$suppress = $wpdb->suppress_errors( true );
+		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$read = $wpdb->query( $wpdb->prepare( $fold, $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery
+		$gone = false === $read ? false : $wpdb->query( $wpdb->prepare( $delete, $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery
+		if ( false === $gone ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->suppress_errors( $suppress );
+			throw new \RuntimeException( 'Folding the measurements failed.' );
+		}
+		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->suppress_errors( $suppress );
+
+		self::$changed = (int) $gone;
+		return $more;
+	}
+
+	/**
+	 * Delete rows older than a day.
+	 *
+	 * @param string $day   Y-m-d; rows dated before it go.
+	 * @param int    $limit Most rows to delete.
+	 * @return int Rows deleted.
+	 */
+	public static function delete_before( string $day, int $limit ): int {
+		global $wpdb;
+		self::$changed = 0;
+		if ( ! self::valid_day( $day ) ) {
+			return 0;
+		}
+		$sql           = $wpdb->prepare( 'DELETE FROM ' . Lifecycle::table( 'daily' ) . ' WHERE day < %s LIMIT %d', $day, $limit ); // phpcs:ignore WordPress.DB.PreparedSQL -- The name is ours.
+		self::$changed = (int) self::read( $sql, 'query' );
+		return self::$changed;
+	}
+
+	/**
+	 * How many rows the table holds.
+	 */
+	public static function count_rows(): int {
+		return (int) self::read( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'daily' ), 'var' ); // phpcs:ignore WordPress.DB.PreparedSQL -- The name is ours.
+	}
+
+	/**
+	 * Delete up to $limit rows of the oldest day.
+	 *
+	 * @param int $limit Most rows to delete.
+	 * @return int Rows deleted.
+	 */
+	public static function delete_oldest_day( int $limit ): int {
+		global $wpdb;
+		self::$changed = 0;
+		$table         = Lifecycle::table( 'daily' );
+		$oldest        = self::read( "SELECT MIN(day) FROM {$table}", 'var' ); // phpcs:ignore WordPress.DB.PreparedSQL -- The name is ours.
+		if ( ! is_string( $oldest ) ) {
+			return 0;
+		}
+		$sql           = $wpdb->prepare( "DELETE FROM {$table} WHERE day = %s LIMIT %d", $oldest, $limit ); // phpcs:ignore WordPress.DB.PreparedSQL -- The name is ours.
+		self::$changed = (int) self::read( $sql, 'query' );
+		return self::$changed;
+	}
+
+	/**
+	 * Run one prepared statement with errors kept out of debug.log; a failure throws (SPEC F8).
+	 *
+	 * @param string $sql  The prepared statement.
+	 * @param string $mode var, col or query.
+	 * @return mixed
+	 * @throws \RuntimeException When the statement fails.
+	 */
+	private static function read( string $sql, string $mode ) {
+		global $wpdb;
+		$suppress         = $wpdb->suppress_errors( true );
+		$wpdb->last_error = ''; // phpcs:ignore WordPress.DB
+		if ( 'col' === $mode ) {
+			$result = $wpdb->get_col( $sql ); // phpcs:ignore WordPress.DB
+		} elseif ( 'var' === $mode ) {
+			$result = $wpdb->get_var( $sql ); // phpcs:ignore WordPress.DB
+		} else {
+			$result = $wpdb->query( $sql ); // phpcs:ignore WordPress.DB
+		}
+		$error = (string) ( get_object_vars( $wpdb )['last_error'] ?? '' );
+		$wpdb->suppress_errors( $suppress );
+		if ( '' !== $error || false === $result ) {
+			throw new \RuntimeException( 'A measurements query failed: ' . esc_html( $error ) );
+		}
+		return $result;
 	}
 
 	/**
