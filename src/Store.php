@@ -66,6 +66,34 @@ final class Store {
 	}
 
 	/**
+	 * Total visits counted from one day to another, both included; 0 for none or a missing table.
+	 *
+	 * @param string $from_day First Y-m-d day.
+	 * @param string $to_day   Last Y-m-d day.
+	 */
+	public static function views_between( string $from_day, string $to_day ): int {
+		global $wpdb;
+		if ( ! self::valid_day( $from_day ) || ! self::valid_day( $to_day ) ) {
+			return 0;
+		}
+		$suppress = $wpdb->suppress_errors( true );
+		$sum      = $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(views) FROM ' . Lifecycle::table( 'daily' ) . ' WHERE day BETWEEN %s AND %s', $from_day, $to_day ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The name is ours.
+		$wpdb->suppress_errors( $suppress );
+		return (int) $sum;
+	}
+
+	/**
+	 * The latest day with a row, or null when the table is empty or missing.
+	 */
+	public static function latest_day(): ?string {
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors( true );
+		$day      = $wpdb->get_var( 'SELECT MAX(day) FROM ' . Lifecycle::table( 'daily' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- The name is ours.
+		$wpdb->suppress_errors( $suppress );
+		return is_string( $day ) ? $day : null;
+	}
+
+	/**
 	 * Summed counters over a range of days (F4): one query, any grouping.
 	 *
 	 * Each row has `views` and every counter column as ints, plus `template` and `page_key` for the

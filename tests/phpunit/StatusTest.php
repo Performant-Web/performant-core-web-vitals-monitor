@@ -1,0 +1,161 @@
+<?php
+/**
+ * The status header: each line of SPEC F8's table.
+ *
+ * @package Performant\CoreWebVitalsMonitor
+ */
+
+namespace Performant\CoreWebVitalsMonitor\Tests;
+
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound, WordPress.DB.DirectDatabaseQuery
+
+use Performant\CoreWebVitalsMonitor\Lifecycle;
+use Performant\CoreWebVitalsMonitor\Sampling;
+use Performant\CoreWebVitalsMonitor\Status;
+use Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab;
+use WP_UnitTestCase;
+
+/**
+ * Status::header().
+ */
+class StatusTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		Lifecycle::install();
+		Lab::load_rows( array() );
+		update_option( 'perfvitals_measuring', '0' );
+		update_option( 'perfvitals_paused_day', '' );
+		update_option( 'perfvitals_rate', 100 );
+		update_option( 'date_format', 'Y-m-d' );
+		Lifecycle::update_state(
+			array(
+				'setup_at'          => time(),
+				'table_error'       => null,
+				'last_test'         => null,
+				'measuring_since'   => null,
+				'failed_job'        => null,
+				'daily_finished_at' => null,
+				'rowcap_deleted'    => null,
+			)
+		);
+	}
+
+	private function on( int $hours = 0 ): void {
+		update_option( 'perfvitals_measuring', '1' );
+		Lifecycle::update_state( array( 'measuring_since' => time() - $hours * HOUR_IN_SECONDS ) );
+	}
+
+	private function row( int $days_ago, int $views = 1 ): array {
+		return array( 'days_ago' => $days_ago, 'page_key' => 'home', 'template' => 'front', 'device' => 'phone', 'views' => $views, 'counts' => array( 'l0' => 1 ) );
+	}
+
+	public function test_off(): void {
+		$h = Status::header();
+		$this->assertSame( array( 'grey', 'off', 'Measuring is off.' ), array( $h['colour'], $h['code'], $h['text'] ) );
+	}
+
+	public function test_measuring(): void {
+		$this->on();
+		update_option( 'perfvitals_rate', 48 );
+		Lab::load_rows( array( 'daily' => array( $this->row( 0, 1234 ) ) ) );
+		$h = Status::header();
+		$this->assertSame( 'green', $h['colour'] );
+		$this->assertSame( 'measuring', $h['code'] );
+		$this->assertSame( 'Measuring 48% of visits. 1,234 measured in the last 28 days.', $h['text'] );
+	}
+
+	public function test_table_error_beats_failed_test(): void {
+		$this->on();
+		Lifecycle::update_state( array( 'table_error' => 'Boom', 'last_test' => array( 'ok' => false, 'code' => '403' ) ) );
+		$h = Status::header();
+		$this->assertSame( 'red', $h['colour'] );
+		$this->assertSame( 'table_error', $h['code'] );
+		$this->assertSame( "The plugin's tables could not be created: Boom", $h['text'] );
+	}
+
+	public function test_failed_test(): void {
+		$this->on();
+		Lifecycle::update_state( array( 'last_test' => array( 'ok' => false, 'code' => '403' ) ) );
+		$h = Status::header();
+		$this->assertSame( 'test_failed', $h['code'] );
+		$this->assertSame( "Visitors' browsers can't reach the measurement address (403).", $h['text'] );
+		$this->assertStringContainsString( rest_url( 'performant-vitals/v1/collect' ), $h['fix'] );
+	}
+
+	public function test_paused_today_only(): void {
+		$this->on();
+		update_option( 'perfvitals_paused_day', Sampling::today() );
+		$this->assertSame( 'paused', Status::header()['code'] );
+		update_option( 'perfvitals_paused_day', ( new \DateTimeImmutable( 'yesterday', wp_timezone() ) )->format( 'Y-m-d' ) );
+		$this->assertSame( 'measuring', Status::header()['code'] );
+	}
+
+	public function test_paused_beats_failed_job(): void {
+		$this->on();
+		update_option( 'perfvitals_paused_day', Sampling::today() );
+		Lifecycle::update_state( array( 'failed_job' => array( 'job' => 'Daily', 'error' => 'x' ) ) );
+		$this->assertSame( 'paused', Status::header()['code'] );
+	}
+
+	public function test_no_visits_names_the_latest_row_day(): void {
+		$this->on( 25 );
+		Lab::load_rows( array( 'daily' => array( $this->row( 5 ) ) ) );
+		$h = Status::header();
+		$this->assertSame( 'no_visits', $h['code'] );
+		$this->assertSame( 'amber', $h['colour'] );
+		$this->assertSame( 'No visit has been measured since ' . wp_date( 'Y-m-d', time() - 5 * DAY_IN_SECONDS ) . '.', $h['text'] );
+		$this->assertStringContainsString( 'perfvitals-config', $h['fix'] );
+	}
+
+	public function test_no_visits_with_empty_table_names_the_switch_on_day(): void {
+		$this->on( 25 );
+		$h = Status::header();
+		$this->assertSame( 'no_visits', $h['code'] );
+		$this->assertSame( 'No visit has been measured since ' . wp_date( 'Y-m-d', time() - 25 * HOUR_IN_SECONDS ) . '.', $h['text'] );
+	}
+
+	public function test_no_visits_waits_24_hours(): void {
+		$this->on( 23 );
+		$this->assertSame( 'measuring', Status::header()['code'] );
+	}
+
+	public function test_row_cap(): void {
+		Lifecycle::update_state( array( 'rowcap_deleted' => 100 ) );
+		$h = Status::header();
+		$this->assertSame( 'row_cap', $h['code'] );
+		$this->assertSame( 'Older measurements were removed early to stay under 100 rows.', $h['text'] );
+	}
+
+	public function test_job_failed(): void {
+		Lifecycle::update_state( array( 'failed_job' => array( 'job' => 'Daily', 'error' => 'Out of time', 'time' => time() ) ) );
+		$h = Status::header();
+		$this->assertSame( 'job_failed', $h['code'] );
+		$this->assertSame( 'A background task failed (Daily): Out of time.', $h['text'] );
+	}
+
+	public function test_daily_stale_from_finish_and_from_setup(): void {
+		Lifecycle::update_state( array( 'daily_finished_at' => time() - 49 * HOUR_IN_SECONDS ) );
+		$h = Status::header();
+		$this->assertSame( 'daily_stale', $h['code'] );
+		$this->assertSame( "The daily tidy-up hasn't run since " . wp_date( 'Y-m-d', time() - 49 * HOUR_IN_SECONDS ) . '.', $h['text'] );
+
+		Lifecycle::update_state( array( 'daily_finished_at' => null, 'setup_at' => time() - 49 * HOUR_IN_SECONDS ) );
+		$this->assertSame( 'daily_stale', Status::header()['code'] );
+	}
+
+	public function test_query_count_is_three_or_fewer(): void {
+		global $wpdb;
+		$this->on( 25 );
+		wp_cache_delete( 'perfvitals_state', 'options' );
+		$before = $wpdb->num_queries;
+		Status::header();
+		$this->assertLessThanOrEqual( 3, $wpdb->num_queries - $before );
+
+		$this->on( 1 );
+		wp_cache_delete( 'perfvitals_state', 'options' );
+		$before = $wpdb->num_queries;
+		Status::header();
+		$this->assertLessThanOrEqual( 3, $wpdb->num_queries - $before );
+	}
+}
