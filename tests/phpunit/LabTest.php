@@ -88,7 +88,11 @@ class LabTest extends WP_UnitTestCase {
 		Lab::load_rows( array( 'daily' => array( array( 'page_key' => 'post:1', 'template' => 'single:post', 'device' => 'phone', 'counts' => array( 'l0' => 1 ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$args = array( 'no-such-scenario' );
 		ob_start();
-		include dirname( __DIR__ ) . '/fixtures/vitals/load.php';
+		try {
+			include dirname( __DIR__ ) . '/fixtures/vitals/load.php';
+		} catch ( \RuntimeException $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement -- CliTest's WP-CLI stand-in halts by throwing.
+			unset( $e );
+		}
 		$output = (string) ob_get_clean();
 		$this->assertStringContainsString( 'Error', $output );
 		$this->assertCount( 1, $this->rows( 'daily' ) );

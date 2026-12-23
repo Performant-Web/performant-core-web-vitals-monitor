@@ -542,7 +542,7 @@ final class Screen {
 	 * @param string $template The row's template.
 	 * @return array{0:string,1:string}
 	 */
-	private static function page_name( string $key, string $template ): array {
+	public static function page_name( string $key, string $template ): array {
 		$parts = explode( ':', $key, 2 );
 		$id    = isset( $parts[1] ) && ctype_digit( $parts[1] ) ? (int) $parts[1] : 0;
 		/* translators: %s: page key such as post:77. */

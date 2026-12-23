@@ -1,0 +1,207 @@
+<?php
+/**
+ * WP-CLI: wp performant-vitals (SPEC F8).
+ *
+ * @package Performant\CoreWebVitalsMonitor
+ */
+
+namespace Performant\CoreWebVitalsMonitor;
+
+use Performant\CoreWebVitalsMonitor\Admin\Screen;
+
+/**
+ * Prints the same figures as the screen. A shell user is the owner, so there is no capability check.
+ * Exit codes: 0 finished, 1 a table is missing, 2 a wrong argument.
+ */
+final class Cli {
+
+	const COLUMNS = array(
+		'key',
+		'template',
+		'url',
+		'visits',
+		'lcp_p75',
+		'lcp_rating',
+		'lcp_flag',
+		'inp_p75',
+		'inp_rating',
+		'inp_flag',
+		'cls_p75',
+		'cls_rating',
+		'cls_flag',
+	);
+
+	/**
+	 * Show the plugin's diagnostics as a table.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp performant-vitals status
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Named arguments.
+	 */
+	public function status( $args = array(), $assoc_args = array() ): void {
+		unset( $args, $assoc_args );
+		Lifecycle::ensure_site();
+		$items = array();
+		foreach ( Status::diagnostics() as $field => $value ) {
+			$items[] = array(
+				'field' => $field,
+				'value' => $value,
+			);
+		}
+		\WP_CLI\Utils\format_items( 'table', $items, array( 'field', 'value' ) );
+		$this->require_tables();
+	}
+
+	/**
+	 * Switch measuring on or off, without the browser Test.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <on|off>
+	 * : The new state.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp performant-vitals measuring on
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Named arguments.
+	 */
+	public function measuring( $args = array(), $assoc_args = array() ): void {
+		unset( $assoc_args );
+		$state = $args[0] ?? '';
+		if ( ! in_array( $state, array( 'on', 'off' ), true ) ) {
+			$this->wrong_argument( 'Use: wp performant-vitals measuring <on|off>' );
+		}
+		Lifecycle::ensure_site();
+		Rest::set_measuring( 'on' === $state );
+		\WP_CLI::success( 'on' === $state ? 'Measuring is on.' : 'Measuring is off.' );
+	}
+
+	/**
+	 * List pages or templates with their 75th percentile figures.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--by=<by>]
+	 * : page or template.
+	 * ---
+	 * default: page
+	 * ---
+	 *
+	 * [--days=<days>]
+	 * : 7 or 28.
+	 * ---
+	 * default: 28
+	 * ---
+	 *
+	 * [--device=<device>]
+	 * : all, phone or desktop.
+	 * ---
+	 * default: all
+	 * ---
+	 *
+	 * [--format=<format>]
+	 * : table, json or csv.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp performant-vitals list --by=template --format=csv
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Named arguments.
+	 */
+	public function list( $args = array(), $assoc_args = array() ): void {
+		unset( $args );
+		$by     = (string) ( $assoc_args['by'] ?? 'page' );
+		$days   = (string) ( $assoc_args['days'] ?? '28' );
+		$device = (string) ( $assoc_args['device'] ?? 'all' );
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		$this->check_choice( $by, array( 'page', 'template' ), '--by must be page or template.' );
+		$this->check_choice( $days, array( '7', '28' ), '--days must be 7 or 28.' );
+		$this->check_choice( $device, array( 'all', 'phone', 'desktop' ), '--device must be all, phone or desktop.' );
+		$this->check_choice( $format, array( 'table', 'json', 'csv' ), '--format must be table, json or csv.' );
+		Lifecycle::ensure_site();
+		$this->require_tables();
+		$window = (int) $days;
+		if ( 'template' === $by ) {
+			$rows = Stats::templates( $window, $device );
+		} else {
+			$rows = Stats::order( Stats::pages( $window, $device ), 'rating' );
+		}
+		$items = array_map( array( $this, 'item' ), $rows );
+		\WP_CLI\Utils\format_items( $format, $items, self::COLUMNS );
+	}
+
+	/**
+	 * One output row.
+	 *
+	 * @param array<string,mixed> $row A row of Stats::pages() or Stats::templates().
+	 * @return array<string,string|int>
+	 */
+	private function item( array $row ): array {
+		$template = (string) $row['template'];
+		$key      = isset( $row['page_key'] ) ? (string) $row['page_key'] : $template;
+		$url      = isset( $row['page_key'] ) ? Screen::page_name( $key, $template )[1] : '';
+		$item     = array(
+			'key'      => $key,
+			'template' => $template,
+			'url'      => $url,
+			'visits'   => (int) $row['visits'],
+		);
+		foreach ( array( 'lcp', 'inp', 'cls' ) as $metric ) {
+			$figure = $row['metrics'][ $metric ];
+			$value  = $figure['p75']['value'] ?? null;
+			if ( null === $value ) {
+				$text = '';
+			} else {
+				$text = 'cls' === $metric ? number_format( (float) $value, 3, '.', '' ) : (string) (int) round( (float) $value );
+			}
+			$item[ $metric . '_p75' ]    = $text;
+			$item[ $metric . '_rating' ] = $figure['rating'];
+			$item[ $metric . '_flag' ]   = $figure['flag'];
+		}
+		return $item;
+	}
+
+	/**
+	 * Exit 1 when either table is missing.
+	 */
+	private function require_tables(): void {
+		foreach ( array( 'daily', 'changes' ) as $which ) {
+			if ( ! Lifecycle::table_exists( Lifecycle::table( $which ) ) ) {
+				$error = Lifecycle::state()['table_error'] ?? '';
+				\WP_CLI::error( "The plugin's tables could not be created: " . ( is_string( $error ) && '' !== $error ? $error : 'table missing' ) );
+			}
+		}
+	}
+
+	/**
+	 * Exit 2 unless the value is one of the choices.
+	 *
+	 * @param string            $value   The given value.
+	 * @param array<int,string> $choices Allowed values.
+	 * @param string            $message What to print otherwise.
+	 */
+	private function check_choice( string $value, array $choices, string $message ): void {
+		if ( ! in_array( $value, $choices, true ) ) {
+			$this->wrong_argument( $message );
+		}
+	}
+
+	/**
+	 * Print the message and exit 2.
+	 *
+	 * @param string $message What to print.
+	 */
+	private function wrong_argument( string $message ): void {
+		\WP_CLI::error( $message, false );
+		\WP_CLI::halt( 2 );
+	}
+}
