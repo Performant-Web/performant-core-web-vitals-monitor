@@ -9,8 +9,11 @@ namespace Performant\CoreWebVitalsMonitor\Tests;
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 
+use DateTimeImmutable;
+use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Cli;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
+use Performant\CoreWebVitalsMonitor\Sampling;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab;
 use WP_UnitTestCase;
 
@@ -168,11 +171,15 @@ class CliTest extends WP_UnitTestCase {
 	 */
 	public function wrong_arguments(): array {
 		return array(
-			'days'    => array( 'list', array(), array( 'days' => '5' ), '--days must be 7 or 28.' ),
-			'by'      => array( 'list', array(), array( 'by' => 'site' ), '--by must be page or template.' ),
-			'device'  => array( 'list', array(), array( 'device' => 'tablet' ), '--device must be all, phone or desktop.' ),
-			'format'  => array( 'list', array(), array( 'format' => 'xml' ), '--format must be table, json or csv.' ),
-			'measure' => array( 'measuring', array( 'maybe' ), array(), 'Use: wp performant-vitals measuring <on|off>' ),
+			'days'             => array( 'list', array(), array( 'days' => '5' ), '--days must be 7 or 28.' ),
+			'by'               => array( 'list', array(), array( 'by' => 'site' ), '--by must be page or template.' ),
+			'device'           => array( 'list', array(), array( 'device' => 'tablet' ), '--device must be all, phone or desktop.' ),
+			'format'           => array( 'list', array(), array( 'format' => 'xml' ), '--format must be table, json or csv.' ),
+			'measure'          => array( 'measuring', array( 'maybe' ), array(), 'Use: wp performant-vitals measuring <on|off>' ),
+			'changes days 0'   => array( 'changes', array(), array( 'days' => '0' ), '--days must be a whole number from 1 to 400.' ),
+			'changes days 401' => array( 'changes', array(), array( 'days' => '401' ), '--days must be a whole number from 1 to 400.' ),
+			'changes days abc' => array( 'changes', array(), array( 'days' => 'abc' ), '--days must be a whole number from 1 to 400.' ),
+			'changes format'   => array( 'changes', array(), array( 'format' => 'xml' ), '--format must be table, json or csv.' ),
 		);
 	}
 
@@ -205,6 +212,87 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $this->run_cli( 'status' ) );
 		$this->assertNotSame( array(), \WP_CLI::$lines );
 		$this->assertSame( 1, $this->run_cli( 'list' ) );
+		$this->assertStringContainsString( "The plugin's tables could not be created", \WP_CLI::$errors[0] );
+	}
+
+	/**
+	 * A site-time day a number of days back, as Y-m-d.
+	 *
+	 * @param int $days Days back from today.
+	 */
+	private function day_ago( int $days ): string {
+		return ( new DateTimeImmutable( Sampling::today(), wp_timezone() ) )->modify( '-' . $days . ' days' )->format( 'Y-m-d' );
+	}
+
+	/**
+	 * Write one change row, as the plugin's hooks do.
+	 *
+	 * @param string $day   Y-m-d, site time.
+	 * @param string $time  H:i:s, UTC.
+	 * @param string $name  The plugin's name.
+	 */
+	private function add_change( string $day, string $time, string $name ): void {
+		Log::add(
+			array(
+				'happened'  => $day . ' ' . $time,
+				'day'       => $day,
+				'kind'      => 'updated',
+				'subject'   => 'plugin',
+				'slug'      => 'shop/shop.php',
+				'name'      => $name,
+				'from_text' => '1.0',
+				'to_text'   => '2.0',
+				'found'     => 0,
+			)
+		);
+	}
+
+	public function test_changes_csv_has_results_and_notes(): void {
+		Lab::load( 'change-worse' );
+		$day = $this->day_ago( 10 );
+		Log::add_note( $day, 'Hero image swapped' );
+		$this->assertSame( 0, $this->run_cli( 'changes', array(), array( 'format' => 'csv' ) ) );
+		$rows = $this->csv();
+		$this->assertSame( Cli::CHANGE_COLUMNS, $rows[0] );
+		$this->assertCount( 3, $rows );
+		$this->assertSame( array( $day, 'updated', 'worse' ), array( $rows[1][1], $rows[1][2], $rows[1][9] ) );
+		$this->assertSame( array( $day, 'note', '', '', '', 'worse' ), array( $rows[2][1], $rows[2][2], $rows[2][4], $rows[2][6], $rows[2][7], $rows[2][9] ) );
+	}
+
+	public function test_changes_json_newest_day_first(): void {
+		Lab::load_rows( array() );
+		$this->add_change( $this->day_ago( 2 ), '10:00:00', 'Older' );
+		$this->add_change( $this->day_ago( 1 ), '15:00:00', 'Later' );
+		$this->add_change( $this->day_ago( 1 ), '09:00:00', 'Earlier' );
+		$this->assertSame( 0, $this->run_cli( 'changes', array(), array( 'format' => 'json' ) ) );
+		$rows = $this->json();
+		$this->assertSame( array( 'Earlier', 'Later', 'Older' ), array_column( $rows, 'name' ) );
+		$this->assertSame( $rows[0]['result'], $rows[1]['result'] );
+		$this->assertSame( Cli::CHANGE_COLUMNS, array_keys( $rows[0] ) );
+	}
+
+	public function test_changes_days_window(): void {
+		Lab::load_rows( array() );
+		$this->add_change( $this->day_ago( 0 ), '08:00:00', 'Today' );
+		$this->add_change( $this->day_ago( 100 ), '08:00:00', 'Old' );
+		$this->run_cli( 'changes', array(), array( 'format' => 'json' ) );
+		$this->assertSame( array( 'Today' ), array_column( $this->json(), 'name' ) );
+		$this->run_cli( 'changes', array(), array( 'format' => 'json', 'days' => '120' ) );
+		$this->assertSame( array( 'Today', 'Old' ), array_column( $this->json(), 'name' ) );
+		$this->run_cli( 'changes', array(), array( 'format' => 'json', 'days' => '1' ) );
+		$this->assertSame( array( 'Today' ), array_column( $this->json(), 'name' ) );
+	}
+
+	public function test_changes_empty_json_is_an_empty_list(): void {
+		Lab::load_rows( array() );
+		$this->assertSame( 0, $this->run_cli( 'changes', array(), array( 'format' => 'json' ) ) );
+		$this->assertSame( '[]', implode( '', \WP_CLI::$lines ) );
+	}
+
+	public function test_changes_missing_table_exits_1(): void {
+		global $wpdb;
+		$wpdb->query( 'DROP TABLE IF EXISTS `' . Lifecycle::table( 'changes' ) . '`' ); // phpcs:ignore WordPress.DB
+		$this->assertSame( 1, $this->run_cli( 'changes' ) );
 		$this->assertStringContainsString( "The plugin's tables could not be created", \WP_CLI::$errors[0] );
 	}
 }

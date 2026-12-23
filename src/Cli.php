@@ -7,13 +7,28 @@
 
 namespace Performant\CoreWebVitalsMonitor;
 
+use DateTimeImmutable;
 use Performant\CoreWebVitalsMonitor\Admin\Screen;
+use Performant\CoreWebVitalsMonitor\Changes\Log;
 
 /**
  * Prints the same figures as the screen. A shell user is the owner, so there is no capability check.
  * Exit codes: 0 finished, 1 a table is missing, 2 a wrong argument.
  */
 final class Cli {
+
+	const CHANGE_COLUMNS = array(
+		'happened',
+		'day',
+		'kind',
+		'subject',
+		'slug',
+		'name',
+		'from',
+		'to',
+		'found',
+		'result',
+	);
 
 	const COLUMNS = array(
 		'key',
@@ -137,6 +152,74 @@ final class Cli {
 		}
 		$items = array_map( array( $this, 'item' ), $rows );
 		\WP_CLI\Utils\format_items( $format, $items, self::COLUMNS );
+	}
+
+	/**
+	 * Print the change log, newest change day first, with each day's result for all devices.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--days=<days>]
+	 * : Days back from today, a whole number from 1 to 400. happened is UTC.
+	 * ---
+	 * default: 90
+	 * ---
+	 *
+	 * [--format=<format>]
+	 * : table, json or csv.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp performant-vitals changes --days=30 --format=csv
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Named arguments.
+	 */
+	public function changes( $args = array(), $assoc_args = array() ): void {
+		unset( $args );
+		$days   = (string) ( $assoc_args['days'] ?? '90' );
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		$this->check_choice( $format, array( 'table', 'json', 'csv' ), '--format must be table, json or csv.' );
+		if ( 1 !== preg_match( '/^[0-9]+$/', $days ) || (int) $days < 1 || (int) $days > Log::MAX_DAYS ) {
+			$this->wrong_argument( '--days must be a whole number from 1 to 400.' );
+		}
+		Lifecycle::ensure_site();
+		$this->require_tables();
+		$today   = new DateTimeImmutable( Sampling::today(), wp_timezone() );
+		$groups  = Log::between( $today->modify( '-' . ( (int) $days - 1 ) . ' days' )->format( 'Y-m-d' ), $today->format( 'Y-m-d' ) );
+		$results = Compare::for_days( array_column( $groups, 'day' ), 'all' );
+		$items   = array();
+		foreach ( $groups as $group ) {
+			foreach ( $group['rows'] as $row ) {
+				$items[] = $this->change_item( $row, $results[ $group['day'] ]['result'] );
+			}
+		}
+		\WP_CLI\Utils\format_items( $format, $items, self::CHANGE_COLUMNS );
+	}
+
+	/**
+	 * One change row as printed by `changes`: plain values, a null text as empty.
+	 *
+	 * @param array<string,mixed> $row    A row of Changes\Log::between().
+	 * @param string              $result The result of its change day.
+	 * @return array<string,string|int>
+	 */
+	private function change_item( array $row, string $result ): array {
+		return array(
+			'happened' => (string) $row['happened'],
+			'day'      => (string) $row['day'],
+			'kind'     => (string) $row['kind'],
+			'subject'  => (string) $row['subject'],
+			'slug'     => (string) $row['slug'],
+			'name'     => (string) $row['name'],
+			'from'     => (string) ( $row['from_text'] ?? '' ),
+			'to'       => (string) ( $row['to_text'] ?? '' ),
+			'found'    => (int) $row['found'],
+			'result'   => $result,
+		);
 	}
 
 	/**
