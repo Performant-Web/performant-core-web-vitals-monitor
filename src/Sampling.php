@@ -7,8 +7,10 @@
 
 namespace Performant\CoreWebVitalsMonitor;
 
+use Performant\CoreWebVitalsMonitor\Core\Events;
+
 /**
- * Readers only: the pause and rate rules come with F3. All options are autoloaded (0 queries).
+ * Readers (all options autoloaded, 0 queries), and F3's pause rule and rate rule.
  */
 final class Sampling {
 
@@ -43,5 +45,54 @@ final class Sampling {
 	 */
 	public static function today(): string {
 		return (string) wp_date( 'Y-m-d' );
+	}
+
+	/**
+	 * Visits a day the site aims to measure at most (SPEC F3): 5,000, never under 100.
+	 */
+	public static function target(): int {
+		return max( 100, (int) apply_filters( 'perfvitals_daily_target', 5000 ) );
+	}
+
+	/**
+	 * The pause rule: at twice the target for today, stop measuring until midnight.
+	 *
+	 * @return bool Whether this call paused measuring.
+	 */
+	public static function pause_check(): bool {
+		if ( self::is_paused() ) {
+			return false;
+		}
+		$views  = Store::views_on( self::today() );
+		$target = self::target();
+		if ( $views < 2 * $target ) {
+			return false;
+		}
+		update_option( 'perfvitals_paused_day', self::today(), true );
+		Events::record(
+			'paused',
+			array(
+				'views'  => $views,
+				'target' => $target,
+			)
+		);
+		return true;
+	}
+
+	/**
+	 * The rate rule: once a day, set the rate from yesterday's visits. Does nothing when it already ran today.
+	 */
+	public static function apply_rate(): void {
+		$today = self::today();
+		if ( ( Lifecycle::state()['rate_day'] ?? '' ) === $today ) {
+			return;
+		}
+		$yesterday = ( new \DateTimeImmutable( 'today', wp_timezone() ) )->modify( '-1 day' )->format( 'Y-m-d' );
+		$views     = Store::views_on( $yesterday );
+		if ( $views > 0 ) {
+			$rate = (int) floor( self::rate() * self::target() / $views );
+			update_option( 'perfvitals_rate', min( 100, max( 1, $rate ) ), true );
+		}
+		Lifecycle::update_state( array( 'rate_day' => $today ) );
 	}
 }

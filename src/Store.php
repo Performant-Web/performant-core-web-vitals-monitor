@@ -8,7 +8,7 @@
 namespace Performant\CoreWebVitalsMonitor;
 
 /**
- * Writes one sample as one statement. Reads come later (F3, F4).
+ * Writes one sample as one statement; reads the day's total (F3). More reads come with F4.
  */
 final class Store {
 
@@ -44,6 +44,22 @@ final class Store {
 		$wpdb->suppress_errors( $suppress );
 
 		return false !== $result;
+	}
+
+	/**
+	 * Total visits counted on a day, or 0 when there are none or the table is missing.
+	 *
+	 * @param string $day Y-m-d, the site-time day.
+	 */
+	public static function views_on( string $day ): int {
+		global $wpdb;
+		if ( ! self::valid_day( $day ) ) {
+			return 0;
+		}
+		$suppress = $wpdb->suppress_errors( true );
+		$sum      = $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(views) FROM ' . Lifecycle::table( 'daily' ) . ' WHERE day = %s', $day ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The name is ours.
+		$wpdb->suppress_errors( $suppress );
+		return (int) $sum;
 	}
 
 	/**
