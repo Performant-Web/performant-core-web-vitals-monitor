@@ -26,6 +26,7 @@ This plugin sends nothing to any outside service by itself. The Pages tab shows 
 = 0.1.0 =
 * In development.
 * Tools → Core Web Vitals → Changes: change days, newest first, each with its rows, a before-and-after comparison, and a form to add or delete your own dated notes.
+* Tools → Core Web Vitals → Overview: a 90-day timeline, one small chart each for LCP, INP and CLS, with the good and poor lines and a mark on each day with a change.
 * Tools → Core Web Vitals: the "Measure real visitors" switch with a Test of the measurement address, and a "Keep data when the plugin is deleted" box.
 * The change log: notes you add with a date (up to 90 days back) are kept in their own table, and the daily job trims it to 2,000 rows and 400 days.
 * The change log records plugin, theme and WordPress updates, activations, deactivations and theme switches, from activation on, with no request to anything outside the site; changes found by the daily check are marked as found on that date.

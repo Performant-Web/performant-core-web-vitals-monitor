@@ -211,6 +211,18 @@ final class Log {
 	}
 
 	/**
+	 * Every row with its day in a range, oldest first (one query; none for a missing table).
+	 *
+	 * @param string $from_day Y-m-d, first day.
+	 * @param string $to_day   Y-m-d, last day.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function rows_between( string $from_day, string $to_day ): array {
+		global $wpdb;
+		return self::rows( $wpdb->prepare( 'SELECT * FROM ' . Lifecycle::table( 'changes' ) . ' WHERE day BETWEEN %s AND %s ORDER BY happened, id', $from_day, $to_day ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
 	 * Delete rows older than 400 days, then the oldest beyond 2,000.
 	 *
 	 * @param float $deadline When to stop, as a microtime.
