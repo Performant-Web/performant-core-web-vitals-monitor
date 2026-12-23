@@ -145,6 +145,20 @@ class StatsTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_range_reads_make_one_query(): void {
+		global $wpdb;
+		Lab::load( 'order' );
+		$calls = array(
+			static fn () => Stats::range_figures( 'site', null, '2020-01-01', '2099-01-01', 'all' ),
+			static fn () => Stats::range_templates( '2020-01-01', '2099-01-01', 'all' ),
+		);
+		foreach ( $calls as $call ) {
+			$before = $wpdb->num_queries;
+			$call();
+			$this->assertSame( 1, $wpdb->num_queries - $before );
+		}
+	}
+
 	public function test_refuses_unknown_window_and_device(): void {
 		$this->expectException( InvalidArgumentException::class );
 		Stats::templates( 14, 'all' );
