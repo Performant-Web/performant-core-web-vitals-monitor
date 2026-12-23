@@ -1,6 +1,6 @@
 <?php
 /**
- * The admin REST routes (SPEC §9): the switch, the Test result and the settings.
+ * The admin REST routes (SPEC §9): the switch, the Test result, the settings and the change notes.
  *
  * @package Performant\CoreWebVitalsMonitor
  */
@@ -8,6 +8,7 @@
 namespace Performant\CoreWebVitalsMonitor;
 
 use Performant\CoreWebVitalsMonitor\Admin\Screen;
+use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Jobs\PauseCheck;
 use WP_Error;
 use WP_REST_Request;
@@ -47,6 +48,31 @@ final class Rest {
 				)
 			);
 		}
+		self::register_notes();
+	}
+
+	/**
+	 * Register the two note routes.
+	 */
+	private static function register_notes(): void {
+		register_rest_route(
+			self::NAMESPACE,
+			'/changes/note',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( self::class, 'add_note' ),
+				'permission_callback' => array( self::class, 'allowed' ),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/changes/note/(?P<id>\d+)',
+			array(
+				'methods'             => 'DELETE',
+				'callback'            => array( self::class, 'delete_note' ),
+				'permission_callback' => array( self::class, 'allowed' ),
+			)
+		);
 	}
 
 	/**
@@ -138,6 +164,41 @@ final class Rest {
 			return;
 		}
 		delete_option( 'perfvitals_keep_data' );
+	}
+
+	/**
+	 * Add a note to the change log.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function add_note( WP_REST_Request $request ) {
+		$params = $request->get_json_params();
+		$params = is_array( $params ) ? $params : array();
+		$text   = $params['text'] ?? null;
+		$date   = $params['date'] ?? ( new \DateTimeImmutable( 'today', wp_timezone() ) )->format( 'Y-m-d' );
+		if ( ! is_string( $text ) || ! is_string( $date ) ) {
+			return self::bad_request();
+		}
+		$id = Log::add_note( $date, $text );
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		return new WP_REST_Response( Log::get( $id ), 201 );
+	}
+
+	/**
+	 * Delete a note.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function delete_note( WP_REST_Request $request ) {
+		$done = Log::delete_note( (int) $request['id'] );
+		if ( is_wp_error( $done ) ) {
+			return $done;
+		}
+		return new WP_REST_Response( array( 'deleted' => true ), 200 );
 	}
 
 	/**

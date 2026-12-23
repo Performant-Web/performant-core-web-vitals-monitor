@@ -7,6 +7,7 @@
 
 namespace Performant\CoreWebVitalsMonitor\Tests\Jobs;
 
+use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Core\Jobs;
 use Performant\CoreWebVitalsMonitor\Jobs\Daily;
@@ -112,6 +113,24 @@ class DailyTest extends WP_UnitTestCase {
 		$this->assertSame( 48, Sampling::rate() );
 		$this->assertArrayNotHasKey( 'daily_step', Lifecycle::state() );
 		$this->assertCount( 1, Events::recent( 50, 'event' ) );
+	}
+
+	public function test_a_cycle_trims_the_change_log() {
+		$old = ( new \DateTimeImmutable( 'today', wp_timezone() ) )->modify( '-401 days' )->format( 'Y-m-d' );
+		Log::add(
+			array(
+				'happened' => $old . ' 12:00:00',
+				'day'      => $old,
+				'kind'     => 'note',
+				'subject'  => 'note',
+				'name'     => 'old',
+			)
+		);
+		$guard = 0;
+		while ( Daily::run( microtime( true ) + 20 ) && ++$guard < 20 ) {
+			continue;
+		}
+		$this->assertSame( array(), Log::between( $old, $old ) );
 	}
 
 	public function test_failure_is_kept_then_cleared() {
