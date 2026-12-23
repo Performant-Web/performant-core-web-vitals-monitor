@@ -73,6 +73,9 @@ final class Daily {
 	 * @return bool Whether more work is left.
 	 */
 	public static function run( float $deadline = 0.0 ): bool {
+		if ( Lifecycle::dormant() ) {
+			return false; // The network was cleaned: nothing of ours is left to work on.
+		}
 		Sampling::apply_rate();
 
 		$steps = array_values( self::$steps ?? self::tidy_steps() );

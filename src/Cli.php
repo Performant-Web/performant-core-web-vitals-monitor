@@ -13,7 +13,7 @@ use Performant\CoreWebVitalsMonitor\Changes\Log;
 
 /**
  * Prints the same figures as the screen. A shell user is the owner, so there is no capability check.
- * Exit codes: 0 finished, 1 a table is missing, 2 a wrong argument.
+ * Exit codes: 0 finished, 1 a table is missing or the network was cleaned, 2 a wrong argument.
  */
 final class Cli {
 
@@ -57,6 +57,7 @@ final class Cli {
 	 * @param array<string,mixed> $assoc_args Named arguments.
 	 */
 	public function status( $args = array(), $assoc_args = array() ): void {
+		$this->stop_if_dormant();
 		unset( $args, $assoc_args );
 		Lifecycle::ensure_site();
 		$items = array();
@@ -86,6 +87,7 @@ final class Cli {
 	 * @param array<string,mixed> $assoc_args Named arguments.
 	 */
 	public function measuring( $args = array(), $assoc_args = array() ): void {
+		$this->stop_if_dormant();
 		unset( $assoc_args );
 		$state = $args[0] ?? '';
 		if ( ! in_array( $state, array( 'on', 'off' ), true ) ) {
@@ -133,6 +135,7 @@ final class Cli {
 	 * @param array<string,mixed> $assoc_args Named arguments.
 	 */
 	public function list( $args = array(), $assoc_args = array() ): void {
+		$this->stop_if_dormant();
 		unset( $args );
 		$by     = (string) ( $assoc_args['by'] ?? 'page' );
 		$days   = (string) ( $assoc_args['days'] ?? '28' );
@@ -179,6 +182,7 @@ final class Cli {
 	 * @param array<string,mixed> $assoc_args Named arguments.
 	 */
 	public function changes( $args = array(), $assoc_args = array() ): void {
+		$this->stop_if_dormant();
 		unset( $args );
 		$days   = (string) ( $assoc_args['days'] ?? '90' );
 		$format = (string) ( $assoc_args['format'] ?? 'table' );
@@ -198,6 +202,39 @@ final class Cli {
 			}
 		}
 		\WP_CLI\Utils\format_items( $format, $items, self::CHANGE_COLUMNS );
+	}
+
+	/**
+	 * Remove the plugin's data from every site of a network, 100 sites at a time. Each site's "Keep data" is honoured;
+	 * the plugin then stays dormant until it is activated again.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--network]
+	 * : Every site of the network.
+	 *
+	 * [--yes]
+	 * : Answer yes to the question.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp performant-vitals cleanup --network --yes
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Named arguments.
+	 */
+	public function cleanup( $args = array(), $assoc_args = array() ): void {
+		unset( $args );
+		if ( empty( $assoc_args['network'] ) ) {
+			$this->wrong_argument( 'Use: wp performant-vitals cleanup --network' );
+		}
+		if ( ! is_multisite() ) {
+			$this->wrong_argument( 'cleanup --network is for multisite networks. On a single site, deleting the plugin removes its data.' );
+		}
+		$sites = (int) get_sites( array( 'count' => true ) );
+		\WP_CLI::confirm( "Remove the plugin's data from all {$sites} sites of this network? Sites with 'Keep data when the plugin is deleted' keep their measurements and change log.", $assoc_args );
+		$count = Lifecycle::cleanup_network();
+		\WP_CLI::success( "Removed the plugin's data from {$count} sites." );
 	}
 
 	/**
@@ -251,6 +288,15 @@ final class Cli {
 			$item[ $metric . '_flag' ]   = $figure['flag'];
 		}
 		return $item;
+	}
+
+	/**
+	 * Exit 1 when the network was cleaned (SPEC §14).
+	 */
+	private function stop_if_dormant(): void {
+		if ( Lifecycle::dormant() ) {
+			\WP_CLI::error( Lifecycle::dormant_message() );
+		}
 	}
 
 	/**

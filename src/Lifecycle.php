@@ -73,6 +73,9 @@ final class Lifecycle {
 	 * @param bool $network_wide Whether the plugin is being network-activated.
 	 */
 	public static function activate( $network_wide = false ): void {
+		if ( is_multisite() ) {
+			delete_network_option( null, 'perfvitals_cleaned' ); // Activating again starts over (SPEC §14).
+		}
 		if ( $network_wide && is_multisite() ) {
 			return;
 		}
@@ -90,6 +93,41 @@ final class Lifecycle {
 			return;
 		}
 		self::unschedule_everything();
+	}
+
+	/**
+	 * Whether `cleanup --network` removed the plugin's data from this network: then it is dormant (SPEC §14).
+	 * A set-up site can't be dormant (cleanup removed every site's schema version), so the autoloaded option is
+	 * read first and a set-up site pays no query.
+	 */
+	public static function dormant(): bool {
+		return is_multisite()
+			&& false === get_option( 'perfvitals_db_version', false )
+			&& (bool) get_network_option( null, 'perfvitals_cleaned' );
+	}
+
+	/**
+	 * The one line a cleaned network shows instead of the plugin (SPEC §14).
+	 */
+	public static function dormant_message(): string {
+		return __( "The plugin's data was removed from this network. Delete the plugin, or deactivate and activate it again to start over.", 'performant-core-web-vitals-monitor' );
+	}
+
+	/**
+	 * Do on every site what uninstall does, honouring each site's "Keep data", then mark the network cleaned.
+	 *
+	 * @return int The number of sites walked.
+	 */
+	public static function cleanup_network(): int {
+		$count = 0;
+		self::each_site(
+			static function () use ( &$count ): void {
+				self::uninstall_site();
+				++$count;
+			}
+		);
+		update_network_option( null, 'perfvitals_cleaned', 1 );
+		return $count;
 	}
 
 	/**
@@ -141,7 +179,7 @@ final class Lifecycle {
 		if ( false !== get_option( 'perfvitals_db_version', false ) ) {
 			return;
 		}
-		if ( is_multisite() && get_network_option( null, 'perfvitals_cleaned' ) ) {
+		if ( self::dormant() ) {
 			return;
 		}
 		self::install( $snapshot );
@@ -156,7 +194,7 @@ final class Lifecycle {
 		if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
-		if ( ! is_plugin_active_for_network( plugin_basename( PERFVITALS_FILE ) ) ) {
+		if ( self::dormant() || ! is_plugin_active_for_network( plugin_basename( PERFVITALS_FILE ) ) ) {
 			return;
 		}
 		switch_to_blog( (int) $site->blog_id );

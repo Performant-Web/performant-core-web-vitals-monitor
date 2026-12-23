@@ -76,10 +76,18 @@ final class Rest {
 	}
 
 	/**
-	 * Whether the current user may use the admin routes.
+	 * Whether the current user may use the admin routes. On a cleaned network nothing may be stored (SPEC §14): 409.
+	 *
+	 * @return bool|WP_Error
 	 */
-	public static function allowed(): bool {
-		return current_user_can( Screen::capability() );
+	public static function allowed() {
+		if ( ! current_user_can( Screen::capability() ) ) {
+			return false;
+		}
+		if ( Lifecycle::dormant() ) {
+			return new WP_Error( 'perfvitals_cleaned', Lifecycle::dormant_message(), array( 'status' => 409 ) );
+		}
+		return true;
 	}
 
 	/**

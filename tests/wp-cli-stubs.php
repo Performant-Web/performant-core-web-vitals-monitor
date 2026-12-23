@@ -49,10 +49,19 @@ namespace {
 		public static $errors = array();
 		/** @var array<string,mixed> */
 		public static $commands = array();
+		/** @var array<int,string> */
+		public static $confirms = array();
 
 		public static function reset() {
-			self::$lines  = array();
-			self::$errors = array();
+			self::$lines    = array();
+			self::$errors   = array();
+			self::$confirms = array();
+		}
+
+		public static function confirm( $question, $assoc_args = array() ) {
+			if ( empty( $assoc_args['yes'] ) ) {
+				self::$confirms[] = $question;
+			}
 		}
 
 		public static function add_command( $name, $callable ) {

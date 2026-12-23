@@ -295,4 +295,68 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $this->run_cli( 'changes' ) );
 		$this->assertStringContainsString( "The plugin's tables could not be created", \WP_CLI::$errors[0] );
 	}
+
+	public function test_cleanup_needs_network(): void {
+		$this->assertSame( 2, $this->run_cli( 'cleanup' ) );
+		$this->assertSame( array( 'Use: wp performant-vitals cleanup --network' ), \WP_CLI::$errors );
+	}
+
+	public function test_cleanup_on_a_single_site_is_a_wrong_argument(): void {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'Single site only.' );
+		}
+		$this->assertSame( 2, $this->run_cli( 'cleanup', array(), array( 'network' => true ) ) );
+		$this->assertStringContainsString( 'deleting the plugin removes its data', \WP_CLI::$errors[0] );
+		$this->assertNotFalse( get_option( 'perfvitals_secret', false ) );
+	}
+
+	/**
+	 * A multisite-only test.
+	 *
+	 * @group ms-required
+	 */
+	public function test_cleanup_network(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$ids = array( self::factory()->blog->create(), self::factory()->blog->create() );
+		foreach ( $ids as $id ) {
+			switch_to_blog( $id );
+			Lifecycle::install();
+			restore_current_blog();
+		}
+		switch_to_blog( $ids[0] );
+		update_option( 'perfvitals_keep_data', '1' );
+		restore_current_blog();
+
+		$this->assertSame( 0, $this->run_cli( 'cleanup', array(), array( 'network' => true, 'yes' => true ) ) );
+		$this->assertSame( array( "Success: Removed the plugin's data from 3 sites." ), \WP_CLI::$lines );
+		$this->assertSame( array(), \WP_CLI::$confirms );
+		$this->assertTrue( Lifecycle::dormant() );
+		$this->assertFalse( Lifecycle::table_exists( Lifecycle::table( 'daily' ) ) );
+		switch_to_blog( $ids[0] );
+		$this->assertTrue( Lifecycle::table_exists( Lifecycle::table( 'daily' ) ) );
+		$this->assertFalse( get_option( 'perfvitals_secret', false ) );
+		$this->assertFalse( get_option( 'perfvitals_crux_key', false ) );
+		Lifecycle::uninstall_site( true );
+		restore_current_blog();
+
+		$this->assertSame( 0, $this->run_cli( 'cleanup', array(), array( 'network' => true ) ) );
+		$this->assertSame( array( "Remove the plugin's data from all 3 sites of this network? Sites with 'Keep data when the plugin is deleted' keep their measurements and change log." ), \WP_CLI::$confirms );
+		$this->assertSame( array( "Success: Removed the plugin's data from 3 sites." ), \WP_CLI::$lines );
+
+		$commands = array(
+			array( 'status', array() ),
+			array( 'list', array() ),
+			array( 'measuring', array( 'on' ) ),
+			array( 'changes', array() ),
+		);
+		foreach ( $commands as $command ) {
+			$this->assertSame( 1, $this->run_cli( $command[0], $command[1] ), $command[0] );
+			$this->assertSame( array( Lifecycle::dormant_message() ), \WP_CLI::$errors, $command[0] );
+			$this->assertFalse( Lifecycle::table_exists( Lifecycle::table( 'daily' ) ), $command[0] );
+			$this->assertFalse( get_option( 'perfvitals_measuring', false ), $command[0] );
+		}
+		delete_network_option( null, 'perfvitals_cleaned' );
+	}
 }

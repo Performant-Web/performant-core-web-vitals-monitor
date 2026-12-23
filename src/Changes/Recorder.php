@@ -96,7 +96,7 @@ final class Recorder {
 				}
 			)
 		);
-		if ( ! $subjects ) {
+		if ( ! $subjects || Lifecycle::dormant() ) {
 			return;
 		}
 		Lifecycle::ensure_site( false ); // Costs no query on a site that is set up.

@@ -10,6 +10,7 @@ namespace Performant\CoreWebVitalsMonitor\Jobs;
 use Performant\CoreWebVitalsMonitor\Changes\Recorder;
 use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Core\Jobs;
+use Performant\CoreWebVitalsMonitor\Lifecycle;
 
 /**
  * Started by the four hooks and by the daily sweep; the only place the comparison runs.
@@ -40,6 +41,9 @@ final class Record {
 	 * One run. Never more work to do.
 	 */
 	public static function run(): bool {
+		if ( Lifecycle::dormant() ) {
+			return false;
+		}
 		$found = Recorder::compare();
 		if ( $found > 0 ) {
 			Events::record( 'changes', array( 'found' => $found ) );
