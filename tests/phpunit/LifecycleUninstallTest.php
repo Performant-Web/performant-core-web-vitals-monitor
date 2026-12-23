@@ -365,6 +365,17 @@ class LifecycleUninstallTest extends WP_UnitTestCase {
 		$this->assertSame( 'perfvitals_cleaned', $response->get_data()['code'] );
 		$this->assertFalse( get_option( 'perfvitals_measuring', false ) );
 
+		$_POST['on']          = '1';
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perfvitals_measuring' );
+		try {
+			\Performant\CoreWebVitalsMonitor\Admin\Screen::post_measuring();
+			$this->fail( 'The no-JavaScript form stored the switch.' );
+		} catch ( \WPDieException $e ) {
+			$this->assertStringContainsString( esc_html( Lifecycle::dormant_message() ), $e->getMessage() );
+		}
+		unset( $_POST['on'], $_REQUEST['_wpnonce'] );
+		$this->assertFalse( get_option( 'perfvitals_measuring', false ) );
+
 		add_filter( 'pre_site_option_active_sitewide_plugins', static fn() => array( plugin_basename( PERFVITALS_FILE ) => time() ) );
 		$id = self::factory()->blog->create();
 		switch_to_blog( $id );

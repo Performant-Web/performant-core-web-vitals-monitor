@@ -782,7 +782,7 @@ final class Screen {
 	}
 
 	/**
-	 * Check the capability and the nonce.
+	 * Check the capability and the nonce. On a cleaned network nothing may be stored (SPEC §14): 409.
 	 *
 	 * @param string $action The nonce action.
 	 */
@@ -791,6 +791,9 @@ final class Screen {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-core-web-vitals-monitor' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( $action );
+		if ( Lifecycle::dormant() ) {
+			wp_die( esc_html( Lifecycle::dormant_message() ), '', array( 'response' => 409 ) );
+		}
 	}
 
 	/**
