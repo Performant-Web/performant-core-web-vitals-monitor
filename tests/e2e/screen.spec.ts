@@ -47,4 +47,12 @@ test.describe( 'Screen', () => {
 		await expect( page ).toHaveURL( /device=phone/ );
 		await expect( page.locator( '.nav-tab', { hasText: 'Pages' } ) ).toHaveAttribute( 'href', /device=phone/ );
 	} );
+	test( 'the Templates tab lists the worst template first and links to Pages', async ( { admin, page } ) => {
+		testsCli( 'wp eval-file wp-content/plugins/performant-core-web-vitals-monitor/tests/fixtures/vitals/load.php order' );
+		await admin.visitAdminPage( SCREEN + '&tab=templates' );
+		await expect( page.locator( 'table.wp-list-table tbody tr' ) ).toHaveCount( 3 );
+		await expect( page.locator( 'table.wp-list-table tbody tr' ).first() ).toContainText( 'single:page' );
+		await page.locator( 'table.wp-list-table tbody tr' ).first().getByRole( 'link' ).click();
+		await expect( page ).toHaveURL( /template=single:page|template=single%3Apage/ );
+	} );
 } );
