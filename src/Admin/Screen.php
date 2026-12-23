@@ -178,25 +178,27 @@ final class Screen {
 	 */
 	public static function changes_html(): string {
 		$out   = self::message_html() . self::note_form_html();
-		$paged = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
-		$days  = Log::days( $paged, self::DAYS_PER_PAGE );
-		if ( array() === $days ) {
+		$total = Log::count_days();
+		if ( 0 === $total ) {
 			$setup = (int) ( Lifecycle::state()['setup_at'] ?? time() );
 			/* translators: %s: date. */
 			return $out . '<p>' . esc_html( sprintf( __( 'No changes recorded yet. Updates, activations, deactivations and theme switches are listed here from %s on.', 'performant-core-web-vitals-monitor' ), wp_date( (string) get_option( 'date_format' ), $setup ) ) ) . '</p>';
 		}
+		$pages   = (int) ceil( $total / self::DAYS_PER_PAGE );
+		$paged   = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
+		$paged   = min( $paged, $pages ); // A page past the end shows the last one.
+		$days    = Log::days( $paged, self::DAYS_PER_PAGE );
 		$results = Compare::for_days( array_column( $days, 'day' ), Overview::device() );
 		foreach ( $days as $day ) {
 			$out .= self::change_day_html( $day, $results[ $day['day'] ] );
 		}
-		$total = Log::count_days();
 		if ( $total > self::DAYS_PER_PAGE ) {
 			$out .= '<div class="tablenav"><div class="tablenav-pages">' . paginate_links( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Core escapes it.
 				array(
 					'base'      => add_query_arg( 'paged', '%#%' ),
 					'format'    => '',
 					'current'   => $paged,
-					'total'     => (int) ceil( $total / self::DAYS_PER_PAGE ),
+					'total'     => $pages,
 					'prev_text' => __( 'Previous', 'performant-core-web-vitals-monitor' ),
 					'next_text' => __( 'Next', 'performant-core-web-vitals-monitor' ),
 				)

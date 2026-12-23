@@ -19,7 +19,11 @@ test.describe( 'Changes tab', () => {
 		await page.getByLabel( 'Note', { exact: true } ).fill( 'moved to the new host' );
 		await page.getByRole( 'button', { name: 'Add note' } ).click();
 		await expect( page.getByText( 'Note added.' ) ).toBeVisible();
-		await expect( page.getByText( 'Note: moved to the new host' ) ).toBeVisible();
+		// The day's heading is the date as the site formats it; the note must be in the list under that heading.
+		const heading = new Date( `${ yesterday }T12:00:00Z` ).toLocaleDateString( 'en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' } );
+		const dayRows = page.locator( 'h2', { hasText: heading } ).locator( 'xpath=following-sibling::ul[1]' );
+		await expect( page.getByRole( 'heading', { level: 2, name: heading } ) ).toBeVisible();
+		await expect( dayRows.getByText( 'Note: moved to the new host' ) ).toBeVisible();
 
 		await page.getByRole( 'button', { name: 'Delete' } ).click();
 		await expect( page.getByText( 'Note deleted.' ) ).toBeVisible();
