@@ -111,6 +111,58 @@ final class Stats {
 	}
 
 	/**
+	 * Each metric's figure over a day range, for the site or one template: one query.
+	 *
+	 * @param string      $scope    site or template.
+	 * @param string|null $template Template name for the template scope.
+	 * @param string      $from_day First Y-m-d day.
+	 * @param string      $to_day   Last Y-m-d day.
+	 * @param string      $device   all, phone or desktop.
+	 * @return array<string,array<string,mixed>> Metric to n, p75, rating and shares.
+	 * @throws InvalidArgumentException For an unknown scope or device.
+	 */
+	public static function range_figures( string $scope, ?string $template, string $from_day, string $to_day, string $device ): array {
+		self::check( 7, $device );
+		if ( ! in_array( $scope, array( 'site', 'template' ), true ) ) {
+			throw new InvalidArgumentException( 'Unknown scope.' );
+		}
+		$where = 'template' === $scope ? array( 'template' => (string) $template ) : array();
+		return self::metrics( Store::sums( $from_day, $to_day, $device, 'site', $where )[0] ?? array() );
+	}
+
+	/**
+	 * Each template's figures over a day range: one query.
+	 *
+	 * @param string $from_day First Y-m-d day.
+	 * @param string $to_day   Last Y-m-d day.
+	 * @param string $device   all, phone or desktop.
+	 * @return array<string,array<string,array<string,mixed>>> Template to metric to figure.
+	 * @throws InvalidArgumentException For an unknown device.
+	 */
+	public static function range_templates( string $from_day, string $to_day, string $device ): array {
+		self::check( 7, $device );
+		$out = array();
+		foreach ( Store::sums( $from_day, $to_day, $device, 'template' ) as $row ) {
+			$out[ $row['template'] ] = self::metrics( $row );
+		}
+		return $out;
+	}
+
+	/**
+	 * Every metric's figure from one sums row.
+	 *
+	 * @param array<string,mixed> $sums Sums row, or empty.
+	 * @return array<string,array<string,mixed>>
+	 */
+	private static function metrics( array $sums ): array {
+		$metrics = array();
+		foreach ( array_keys( Buckets::PREFIXES ) as $metric ) {
+			$metrics[ $metric ] = self::figure( $metric, $sums );
+		}
+		return $metrics;
+	}
+
+	/**
 	 * Sort rows by rating (worst first, then visits) or by visits; ties by page key, then template.
 	 *
 	 * @param array<int,array<string,mixed>> $rows Rows from templates() or pages().
@@ -202,7 +254,7 @@ final class Stats {
 	 * @param array<string,mixed> $now Figure of this window.
 	 * @param array<string,mixed> $old Figure of the previous window.
 	 */
-	private static function flag( array $now, array $old ): string {
+	public static function flag( array $now, array $old ): string {
 		if ( $now['n'] < Buckets::MIN_SAMPLES || $old['n'] < Buckets::MIN_SAMPLES ) {
 			return 'unknown';
 		}
