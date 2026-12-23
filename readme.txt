@@ -19,4 +19,5 @@ Performant Core Web Vitals Monitor is in development and not yet released.
 * In development.
 * Tools → Core Web Vitals: the "Measure real visitors" switch with a Test of the measurement address, and a "Keep data when the plugin is deleted" box.
 * The change log: notes you add with a date (up to 90 days back) are kept in their own table, and the daily job trims it to 2,000 rows and 400 days.
+* The Pages tab: the 1,000 most visited pages, 50 a page, with template and rating filters, two orders, each page's name and link, and View page and Test in PageSpeed Insights.
 * The Overview tab: Window and Device filters and one card per metric for the whole site, with the rating, the share of good, average and poor visits and the previous figure.

@@ -55,4 +55,12 @@ test.describe( 'Screen', () => {
 		await page.locator( 'table.wp-list-table tbody tr' ).first().getByRole( 'link' ).click();
 		await expect( page ).toHaveURL( /template=single:page|template=single%3Apage/ );
 	} );
+	test( 'the Pages tab lists 50 rows and filters to a template', async ( { admin, page } ) => {
+		testsCli( 'wp eval-file wp-content/plugins/performant-core-web-vitals-monitor/tests/fixtures/vitals/load.php pages-1200' );
+		await admin.visitAdminPage( SCREEN + '&tab=pages' );
+		await expect( page.locator( 'table.wp-list-table tbody tr' ) ).toHaveCount( 50 );
+		await page.getByLabel( 'Template' ).selectOption( 'single:page' );
+		await page.getByRole( 'button', { name: 'Filter' } ).click();
+		await expect( page.getByText( 'Page 1 of 4' ) ).toBeVisible();
+	} );
 } );
