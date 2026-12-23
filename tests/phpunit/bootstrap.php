@@ -49,3 +49,6 @@ require $perfvitals_tests_dir . '/includes/bootstrap.php';
 
 // get_plugin_data() for the header tests.
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
+// The vitals lab (SPEC §12).
+require_once dirname( __DIR__ ) . '/fixtures/vitals/Lab.php';
