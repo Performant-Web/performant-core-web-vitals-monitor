@@ -1,4 +1,15 @@
 ( function () {
+	var copy = document.getElementById( 'perfvitals-copy' );
+	var box = document.getElementById( 'perfvitals-diagnostics' );
+	if ( copy && box && window.navigator.clipboard ) {
+		copy.hidden = false;
+		copy.addEventListener( 'click', function () {
+			window.navigator.clipboard.writeText( box.value ).then( function () {
+				document.getElementById( 'perfvitals-copied' ).textContent = 'Copied.';
+			} );
+		} );
+	}
+
 	var config = window.perfvitalsAdmin;
 	var out = document.getElementById( 'perfvitals-test-result' );
 	if ( ! config || ! out || ! window.wp || ! window.wp.apiFetch ) {

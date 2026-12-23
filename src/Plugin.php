@@ -35,6 +35,7 @@ final class Plugin {
 		Front\Tag::init();
 		Rest::init();
 		Admin\Screen::init();
+		Core\Diagnostics::init();
 		Jobs\PauseCheck::register();
 		Jobs\Daily::register();
 		Jobs\Record::register();

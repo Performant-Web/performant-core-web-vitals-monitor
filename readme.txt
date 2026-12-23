@@ -21,10 +21,17 @@ This plugin sends nothing to any outside service by itself. The Pages tab shows 
 * Data: the page's address, sent by your browser when you click the link.
 * [Google Terms of Service](https://policies.google.com/terms), [Google Privacy Policy](https://policies.google.com/privacy)
 
+== Frequently Asked Questions ==
+
+= How do I get help? =
+
+Open Tools → Core Web Vitals, press "Copy diagnostics" at the foot of the screen, and paste the block into the support forum. It holds no key, password or visitor data.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* Copy diagnostics at the foot of the screen, and the plugin's section in Site Health → Info: settings, counts, jobs and the latest log lines, never the Google key.
 * Tools → Core Web Vitals → Changes: change days, newest first, each with its rows, a before-and-after comparison, and a form to add or delete your own dated notes.
 * Tools → Core Web Vitals → Overview: a 90-day timeline, one small chart each for LCP, INP and CLS, with the good and poor lines and a mark on each day with a change.
 * Tools → Core Web Vitals: the "Measure real visitors" switch with a Test of the measurement address, and a "Keep data when the plugin is deleted" box.

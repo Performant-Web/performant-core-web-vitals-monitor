@@ -428,4 +428,41 @@ class ScreenTest extends WP_UnitTestCase {
 		$_POST    = array();
 		$_REQUEST = array();
 	}
+
+	public function test_every_tab_footer_links_to_diagnostics_without_building_it() {
+		global $wpdb;
+		foreach ( array_keys( Screen::tabs() ) as $tab ) {
+			$_GET = array( 'tab' => $tab );
+			$html = Screen::keep_data_html();
+			$this->assertStringContainsString( 'view=diagnostics', $html );
+			$this->assertStringContainsString( 'tab=' . $tab, $html );
+		}
+		$before = $wpdb->num_queries;
+		Screen::keep_data_html();
+		$this->assertLessThanOrEqual( 1, $wpdb->num_queries - $before );
+	}
+
+	public function test_diagnostics_view_has_a_labelled_read_only_textarea() {
+		$html = Screen::diagnostics_html();
+		$this->assertStringContainsString( '<label for="perfvitals-diagnostics">Diagnostics</label>', $html );
+		$this->assertMatchesRegularExpression( '/<textarea[^>]*readonly[^>]*rows="20"|<textarea[^>]*rows="20"[^>]*readonly/', $html );
+		$this->assertStringContainsString( 'aria-describedby="perfvitals-diagnostics-help"', $html );
+	}
+
+	public function test_a_subscriber_gets_403() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		add_filter( 'wp_die_handler', array( $this, 'die_handler' ) );
+		$_GET = array(
+			'tab'  => 'overview',
+			'view' => 'diagnostics',
+		);
+		$this->expectExceptionMessage( '403' );
+		Screen::render();
+	}
+
+	public function die_handler() {
+		return static function ( $message, $title, $args ) {
+			throw new \RuntimeException( esc_html( (string) ( $args['response'] ?? '' ) ) );
+		};
+	}
 }

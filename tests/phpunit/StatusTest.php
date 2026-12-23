@@ -158,4 +158,28 @@ class StatusTest extends WP_UnitTestCase {
 		Status::header();
 		$this->assertLessThanOrEqual( 3, $wpdb->num_queries - $before );
 	}
+
+	public function test_diagnostics_values_and_order(): void {
+		$this->on();
+		update_option( 'perfvitals_rate', 48 );
+		update_option( 'perfvitals_paused_day', Sampling::today() );
+		Lab::load_rows( array( 'daily' => array( $this->row( 0, 10 ), $this->row( 1, 10 ), $this->row( 2, 5 ) ) ) );
+		Lifecycle::update_state( array( 'last_test' => array( 'ok' => false, 'code' => '403' ) ) );
+		foreach ( array( 'a', 'b' ) as $slug ) {
+			\Performant\CoreWebVitalsMonitor\Changes\Log::add( array( 'happened' => gmdate( 'Y-m-d H:i:s' ), 'day' => Sampling::today(), 'kind' => 'updated', 'subject' => 'plugin', 'slug' => $slug, 'name' => $slug ) );
+		}
+		$d = Status::diagnostics();
+		$this->assertSame(
+			array( 'Measuring', 'Share of visits measured', 'Paused today', 'Measurement rows', 'Samples in the last 28 days', 'Last Test', 'Changes recorded', 'Google', "Google's last answer", 'Daily tidy-up last finished', 'Jobs', 'Table' ),
+			array_keys( $d )
+		);
+		$this->assertSame( 'on', $d['Measuring'] );
+		$this->assertSame( '48%', $d['Share of visits measured'] );
+		$this->assertSame( 'yes', $d['Paused today'] );
+		$this->assertSame( '3', $d['Measurement rows'] );
+		$this->assertSame( '25', $d['Samples in the last 28 days'] );
+		$this->assertSame( 'failed (403)', $d['Last Test'] );
+		$this->assertSame( '2', $d['Changes recorded'] );
+		$this->assertSame( 'ok', $d['Table'] );
+	}
 }

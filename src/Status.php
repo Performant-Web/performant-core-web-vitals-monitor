@@ -42,6 +42,59 @@ final class Status {
 	}
 
 	/**
+	 * The plugin's own values for Copy diagnostics, Site Health and the CLI: label => value, in order.
+	 * Built from an allow-list; the Google key is only tested for being set, never read out.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function diagnostics(): array {
+		$state = Lifecycle::state();
+		$test  = $state['last_test'] ?? null;
+		if ( is_array( $test ) && array_key_exists( 'ok', $test ) ) {
+			/* translators: %s: HTTP status or error. */
+			$test_text = $test['ok'] ? 'answered' : sprintf( 'failed (%s)', (string) ( $test['code'] ?? '' ) );
+		} else {
+			$test_text = 'not run';
+		}
+		$from   = ( new \DateTimeImmutable( Sampling::today(), wp_timezone() ) )->modify( '-27 days' )->format( 'Y-m-d' );
+		$google = get_option( 'perfvitals_crux_key', '' );
+		$daily  = (int) ( $state['daily_finished_at'] ?? 0 );
+		$jobs   = array();
+		foreach ( array( 'PauseCheck', 'Daily', 'Record' ) as $job ) {
+			$status = Core\Jobs::status( $job );
+			$next   = null !== $status['scheduled'] ? gmdate( 'Y-m-d H:i', $status['scheduled'] ) . ' UTC' : 'none';
+			$jobs[] = $job . ': ' . $status['runner'] . ', next ' . $next;
+		}
+		return array(
+			'Measuring'                   => '1' === (string) get_option( 'perfvitals_measuring', '0' ) ? 'on' : 'off',
+			'Share of visits measured'    => Sampling::rate() . '%',
+			'Paused today'                => Sampling::is_paused() ? 'yes' : 'no',
+			'Measurement rows'            => (string) self::safe_count( array( Store::class, 'count_rows' ) ),
+			'Samples in the last 28 days' => (string) self::safe_count( static fn(): int => Store::views_between( $from, Sampling::today() ) ),
+			'Last Test'                   => $test_text,
+			'Changes recorded'            => (string) Changes\Log::count_rows(),
+			'Google'                      => is_string( $google ) && '' !== $google ? 'connected' : 'not connected',
+			"Google's last answer"        => (string) ( $state['google_status'] ?? 'none' ),
+			'Daily tidy-up last finished' => $daily > 0 ? gmdate( 'Y-m-d', $daily ) : 'never',
+			'Jobs'                        => implode( '; ', $jobs ),
+			'Table'                       => is_string( $state['table_error'] ?? null ) && '' !== $state['table_error'] ? $state['table_error'] : 'ok',
+		);
+	}
+
+	/**
+	 * A count that reads 0 when the table is missing.
+	 *
+	 * @param callable $read Reads the count.
+	 */
+	private static function safe_count( callable $read ): int {
+		try {
+			return (int) $read();
+		} catch ( \RuntimeException $e ) {
+			return 0;
+		}
+	}
+
+	/**
 	 * Line 1.
 	 *
 	 * @param array<string,mixed> $state Run state.

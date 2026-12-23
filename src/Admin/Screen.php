@@ -10,6 +10,7 @@ namespace Performant\CoreWebVitalsMonitor\Admin;
 use Performant\CoreWebVitalsMonitor\Buckets;
 use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Compare;
+use Performant\CoreWebVitalsMonitor\Core\Diagnostics;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Rest;
 use Performant\CoreWebVitalsMonitor\Sampling;
@@ -168,6 +169,9 @@ final class Screen {
 		}
 		if ( 'templates' === $current ) {
 			echo self::templates_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
+		}
+		if ( isset( $_GET['view'] ) && 'diagnostics' === $_GET['view'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Display only, compared to a constant.
+			echo self::diagnostics_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
 		}
 		echo self::keep_data_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
 		echo '</div>';
@@ -712,10 +716,30 @@ final class Screen {
 	}
 
 	/**
-	 * The Keep data box at the foot of every tab.
+	 * The Copy diagnostics view: the block in a read-only textarea, built only here.
+	 */
+	public static function diagnostics_html(): string {
+		ob_start();
+		?>
+		<div class="perfvitals-diagnostics">
+			<h2><label for="perfvitals-diagnostics"><?php esc_html_e( 'Diagnostics', 'performant-core-web-vitals-monitor' ); ?></label></h2>
+			<p id="perfvitals-diagnostics-help"><?php esc_html_e( 'Paste this into your support request. It holds no key, password or visitor data.', 'performant-core-web-vitals-monitor' ); ?></p>
+			<textarea id="perfvitals-diagnostics" class="large-text code" rows="20" readonly aria-describedby="perfvitals-diagnostics-help"><?php echo esc_textarea( Diagnostics::block() ); ?></textarea>
+			<p>
+				<button type="button" class="button" id="perfvitals-copy" hidden><?php esc_html_e( 'Copy', 'performant-core-web-vitals-monitor' ); ?></button>
+				<span id="perfvitals-copied" aria-live="polite"></span>
+			</p>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The Keep data box at the foot of every tab, with the Copy diagnostics link.
 	 */
 	public static function keep_data_html(): string {
-		$keep = (bool) get_option( 'perfvitals_keep_data', false );
+		$keep        = (bool) get_option( 'perfvitals_keep_data', false );
+		$diagnostics = admin_url( 'tools.php?page=' . self::SLUG . '&tab=' . self::current_tab() . '&view=diagnostics' );
 		ob_start();
 		?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -727,6 +751,7 @@ final class Screen {
 					<?php esc_html_e( 'Keep data when the plugin is deleted', 'performant-core-web-vitals-monitor' ); ?>
 				</label>
 				<noscript><button type="submit" class="button"><?php esc_html_e( 'Save', 'performant-core-web-vitals-monitor' ); ?></button></noscript>
+				<a href="<?php echo esc_url( $diagnostics ); ?>"><?php esc_html_e( 'Copy diagnostics', 'performant-core-web-vitals-monitor' ); ?></a>
 			</p>
 		</form>
 		<?php
