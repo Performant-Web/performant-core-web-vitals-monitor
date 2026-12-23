@@ -108,4 +108,21 @@ class CompareTest extends WP_UnitTestCase {
 		$this->assertSame( 'Better after: LCP 3.4 s → 1.9 s', $r['text'] );
 		$this->assertSame( array( 'Post: LCP 3.4 s → 1.9 s, improved' ), $r['templates'] );
 	}
+
+	public function test_for_days_equals_for_day_in_three_queries() {
+		global $wpdb;
+		foreach ( array( 'change-worse', 'change-pair' ) as $scenario ) {
+			Lab::load( $scenario );
+			$days = array_column( \Performant\CoreWebVitalsMonitor\Changes\Log::days( 1 ), 'day' );
+			$this->assertNotEmpty( $days );
+			$expected = array();
+			foreach ( $days as $day ) {
+				$expected[ $day ] = Compare::for_day( $day, 'all' );
+			}
+			$before = $wpdb->num_queries;
+			$got    = Compare::for_days( $days, 'all' );
+			$this->assertLessThanOrEqual( 4, $wpdb->num_queries - $before );
+			$this->assertSame( $expected, $got, $scenario );
+		}
+	}
 }

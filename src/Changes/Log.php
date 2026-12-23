@@ -23,6 +23,55 @@ final class Log {
 	const ROW_COLUMNS  = array( 'happened', 'day', 'kind', 'subject', 'slug', 'name', 'from_text', 'to_text', 'found' );
 
 	/**
+	 * A row as one line of plain text, without its time (not escaped; escape it on output).
+	 *
+	 * @param array<string,mixed> $row A change row.
+	 */
+	public static function text( array $row ): string {
+		$name = '' !== (string) $row['name'] ? (string) $row['name'] : (string) $row['slug'];
+		$from = (string) ( $row['from_text'] ?? '' );
+		$to   = (string) ( $row['to_text'] ?? '' );
+		switch ( $row['kind'] ) {
+			case 'note':
+				/* translators: %s: the owner's note. */
+				return sprintf( __( 'Note: %s', 'performant-core-web-vitals-monitor' ), (string) $row['name'] );
+			case 'updated':
+				/* translators: 1: name, 2: old version, 3: new version. */
+				$text = sprintf( __( '%1$s updated %2$s → %3$s', 'performant-core-web-vitals-monitor' ), $name, $from, $to );
+				break;
+			case 'activated':
+				/* translators: 1: name, 2: version. */
+				$text = sprintf( __( '%1$s activated (%2$s)', 'performant-core-web-vitals-monitor' ), $name, $to );
+				break;
+			case 'deactivated':
+				/* translators: 1: name, 2: version. */
+				$text = sprintf( __( '%1$s deactivated (%2$s)', 'performant-core-web-vitals-monitor' ), $name, $from );
+				break;
+			default:
+				/* translators: 1: old theme, 2: new theme, 3: new version. */
+				$text = sprintf( __( 'Theme switched: %1$s → %2$s (%3$s)', 'performant-core-web-vitals-monitor' ), $from, $name, $to );
+		}
+		$when = (int) strtotime( (string) $row['happened'] . ' UTC' );
+		if ( ! empty( $row['found'] ) ) {
+			/* translators: %s: date. */
+			return $text . '; ' . sprintf( __( "found on %s; the exact time isn't known", 'performant-core-web-vitals-monitor' ), wp_date( (string) get_option( 'date_format' ), $when ) );
+		}
+		return $text;
+	}
+
+	/**
+	 * The time to show before a row's text: only for a row seen as it happened, never a note.
+	 *
+	 * @param array<string,mixed> $row A change row.
+	 */
+	public static function time( array $row ): string {
+		if ( 'note' === $row['kind'] || ! empty( $row['found'] ) ) {
+			return '';
+		}
+		return (string) wp_date( (string) get_option( 'time_format' ), (int) strtotime( (string) $row['happened'] . ' UTC' ) );
+	}
+
+	/**
 	 * Write one row.
 	 *
 	 * @param array<string,mixed> $row Column values.

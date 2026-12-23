@@ -9,7 +9,9 @@ namespace Performant\CoreWebVitalsMonitor\Tests\Admin;
 
 use Performant\CoreWebVitalsMonitor\Admin\Overview;
 use Performant\CoreWebVitalsMonitor\Admin\Screen;
+use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
+use Performant\CoreWebVitalsMonitor\Sampling;
 use Performant\CoreWebVitalsMonitor\Store;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab;
 use WP_UnitTestCase;
@@ -279,5 +281,126 @@ class ScreenTest extends WP_UnitTestCase {
 			static fn ( array $q ): bool => 1 !== preg_match( '/get_post\b|get_instance|_prime_|get_term|get_userdata|get_user_by/', $q[2] )
 		);
 		$this->assertLessThanOrEqual( 10, count( $ours ) );
+	}
+
+	private function changes( string $scenario, array $get = array() ): string {
+		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
+		Lab::load( $scenario );
+		$_GET = $get;
+		return Screen::changes_html();
+	}
+
+	public function test_changes_tab_shows_the_comparison() {
+		$html = $this->changes( 'change-worse' );
+		$this->assertStringContainsString( 'Worse after: LCP 1.9 s → 3.4 s', $html );
+		$this->assertStringContainsString( 'Measured in the 7 days before and the 7 days after.', $html );
+		$this->assertStringContainsString( 'Post: LCP 1.9 s → 3.4 s, got worse', $html );
+		$this->assertStringContainsString( 'By template', $html );
+		$this->assertStringNotContainsString( 'Window', Overview::filters_html( 'changes', '', false ) );
+	}
+
+	public function test_changes_tab_device_filter() {
+		$all    = $this->changes( 'change-worse' );
+		$phones = $this->changes( 'change-worse', array( 'device' => 'phone' ) );
+		$this->assertNotSame( '', $phones );
+		$this->assertStringContainsString( 'Worse after', $all );
+	}
+
+	public function test_changes_tab_empty_state_and_escaping() {
+		global $wpdb;
+		$wpdb->query( 'TRUNCATE TABLE ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
+		$_GET = array();
+		$html = Screen::changes_html();
+		$this->assertStringContainsString( 'No changes recorded yet. Updates, activations, deactivations and theme switches are listed here from', $html );
+		$this->assertStringContainsString( 'name="text"', $html );
+		Log::add_note( gmdate( 'Y-m-d' ), '<b>bold</b> & more' );
+		$html = Screen::changes_html();
+		$this->assertStringNotContainsString( '<b>', $html );
+		$this->assertStringContainsString( 'Note:', $html );
+		$this->assertStringContainsString( 'Delete', $html );
+	}
+
+	public function test_changes_tab_paging_and_budget() {
+		global $wpdb;
+		$wpdb->query( 'TRUNCATE TABLE ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
+		$today = new \DateTimeImmutable( Sampling::today(), wp_timezone() );
+		for ( $i = 1; $i <= 25; $i++ ) {
+			$day = $today->modify( "-{$i} days" );
+			Log::add(
+				array(
+					'happened' => $day->setTime( 12, 0 )->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ),
+					'day'      => $day->format( 'Y-m-d' ),
+					'kind'     => 'updated',
+					'subject'  => 'plugin',
+					'slug'     => 'p' . $i,
+					'name'     => 'Plugin' . $i . 'x',
+				)
+			);
+		}
+		$_GET   = array();
+		$before = $wpdb->num_queries;
+		$page1  = Screen::changes_html();
+		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
+		$this->assertSame( 20, substr_count( $page1, '<h2>' ) );
+		$this->assertStringContainsString( 'Plugin1x', $page1 );
+		$this->assertStringNotContainsString( 'Plugin21x', $page1 );
+		$_GET  = array( 'paged' => '2' );
+		$page2 = Screen::changes_html();
+		$this->assertSame( 5, substr_count( $page2, '<h2>' ) );
+		$this->assertStringContainsString( 'Plugin25x', $page2 );
+	}
+
+	public function test_note_handlers_refuse_a_subscriber_and_bad_nonce() {
+		global $wpdb;
+		$count = static fn (): int => (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
+		$wpdb->query( 'TRUNCATE TABLE ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
+		$_POST = array( // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			'date' => gmdate( 'Y-m-d' ),
+			'text' => 'a note',
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		foreach ( array( 'post_note', 'post_note_delete' ) as $handler ) {
+			try {
+				Screen::$handler();
+				$this->fail( 'A subscriber got through.' );
+			} catch ( \WPDieException $e ) {
+				$this->assertStringContainsString( 'not allowed', $e->getMessage() );
+			}
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->expectException( \WPDieException::class );
+		try {
+			Screen::post_note();
+		} finally {
+			$this->assertSame( 0, $count() );
+			$_POST = array();
+		}
+	}
+
+	public function test_a_201_character_note_stores_nothing() {
+		global $wpdb;
+		$wpdb->query( 'TRUNCATE TABLE ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_POST    = array(
+			'date'     => gmdate( 'Y-m-d' ),
+			'text'     => str_repeat( 'a', 201 ),
+			'_wpnonce' => wp_create_nonce( 'perfvitals_note' ),
+		);
+		$_REQUEST = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		add_filter(
+			'wp_redirect',
+			static function ( $location ) {
+				throw new \RuntimeException( $location ); // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+		);
+		try {
+			Screen::post_note();
+			$this->fail( 'No redirect.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertStringContainsString( 'perfvitals_msg=perfvitals_note_length', $e->getMessage() );
+		}
+		$this->assertSame( 0, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'changes' ) ) ); // phpcs:ignore WordPress.DB
+		$_POST    = array();
+		$_REQUEST = array();
 	}
 }

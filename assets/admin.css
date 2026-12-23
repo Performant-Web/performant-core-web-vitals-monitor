@@ -13,3 +13,7 @@
 .perfvitals-bar-poor{background:#d63638}
 .perfvitals-filters select{margin-right:8px}
 .perfvitals-paging{margin:12px 0}
+.perfvitals-inline{display:inline;margin-left:8px}
+.perfvitals-note-form{margin:12px 0}
+.perfvitals-note-form input,.perfvitals-note-form label{margin-right:8px}
+.perfvitals-change-rows{list-style:disc;margin-left:20px}

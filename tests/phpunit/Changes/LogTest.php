@@ -159,4 +159,38 @@ class LogTest extends WP_UnitTestCase {
 		$this->expectException( \RuntimeException::class );
 		Log::trim( microtime( true ) + 5 );
 	}
+
+	public function test_text_of_each_kind() {
+		$base = array(
+			'happened'  => '2026-01-01 10:00:00',
+			'found'     => 0,
+			'slug'      => 'x',
+			'from_text' => null,
+			'to_text'   => null,
+		);
+		$this->assertSame( 'WooCommerce updated 9.1.0 → 9.2.0', Log::text( array( 'kind' => 'updated', 'name' => 'WooCommerce', 'from_text' => '9.1.0', 'to_text' => '9.2.0' ) + $base ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		$this->assertSame( 'Elementor activated (3.2.1)', Log::text( array( 'kind' => 'activated', 'name' => 'Elementor', 'to_text' => '3.2.1' ) + $base ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		$this->assertSame( 'Elementor deactivated (3.2.1)', Log::text( array( 'kind' => 'deactivated', 'name' => 'Elementor', 'from_text' => '3.2.1' ) + $base ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		$this->assertSame( 'Theme switched: Twenty Twenty-Four → Astra (4.6.0)', Log::text( array( 'kind' => 'switched', 'name' => 'Astra', 'from_text' => 'Twenty Twenty-Four', 'to_text' => '4.6.0' ) + $base ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		$this->assertSame( 'WordPress updated 6.8.1 → 6.8.2', Log::text( array( 'kind' => 'updated', 'name' => 'WordPress', 'from_text' => '6.8.1', 'to_text' => '6.8.2' ) + $base ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		$this->assertSame( 'Note: moved to the new host', Log::text( array( 'kind' => 'note', 'name' => 'moved to the new host' ) + $base ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		$this->assertSame( '', Log::time( array( 'kind' => 'note' ) + $base ) );
+		$this->assertNotSame( '', Log::time( array( 'kind' => 'updated' ) + $base ) );
+	}
+
+	public function test_text_falls_back_to_slug_and_marks_found_rows() {
+		$row  = array(
+			'happened'  => '2026-01-01 10:00:00',
+			'kind'      => 'updated',
+			'name'      => '',
+			'slug'      => 'my-plugin/my-plugin.php',
+			'from_text' => '1',
+			'to_text'   => '2',
+			'found'     => 1,
+		);
+		$text = Log::text( $row );
+		$this->assertStringStartsWith( 'my-plugin/my-plugin.php updated 1 → 2; found on ', $text );
+		$this->assertStringEndsWith( "; the exact time isn't known", $text );
+		$this->assertSame( '', Log::time( $row ) );
+	}
 }
