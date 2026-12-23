@@ -18,3 +18,4 @@ Performant Core Web Vitals Monitor is in development and not yet released.
 = 0.1.0 =
 * In development.
 * Tools → Core Web Vitals: the "Measure real visitors" switch with a Test of the measurement address, and a "Keep data when the plugin is deleted" box.
+* The Overview tab: Window and Device filters and one card per metric for the whole site, with the rating, the share of good, average and poor visits and the previous figure.

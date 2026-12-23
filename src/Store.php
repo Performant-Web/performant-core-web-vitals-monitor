@@ -260,6 +260,17 @@ final class Store {
 	}
 
 	/**
+	 * Whether the table holds any row: one query, false for a missing table.
+	 */
+	public static function has_rows(): bool {
+		try {
+			return null !== self::read( 'SELECT 1 FROM ' . Lifecycle::table( 'daily' ) . ' LIMIT 1', 'var' ); // phpcs:ignore WordPress.DB.PreparedSQL -- The name is ours.
+		} catch ( \RuntimeException $e ) {
+			return false;
+		}
+	}
+
+	/**
 	 * Delete up to $limit rows of the oldest day.
 	 *
 	 * @param int $limit Most rows to delete.

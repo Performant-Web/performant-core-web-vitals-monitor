@@ -1,5 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { collectBlocker } from './utils/debug-log';
+import { collectBlocker, testsCli } from './utils/debug-log';
 
 const SCREEN = 'tools.php?page=performant-core-web-vitals-monitor';
 const SLUG = 'performant-core-web-vitals-monitor';
@@ -35,5 +35,16 @@ test.describe( 'Screen', () => {
 		} finally {
 			collectBlocker( false );
 		}
+	} );
+	test( 'the Overview shows the site cards and the Device filter is kept', async ( { admin, page } ) => {
+		testsCli( 'wp eval-file wp-content/plugins/performant-core-web-vitals-monitor/tests/fixtures/vitals/load.php site-20' );
+		await admin.visitAdminPage( SCREEN );
+		const card = page.locator( '.perfvitals-card' ).first();
+		await expect( card ).toContainText( '2.4 s' );
+		await expect( card ).toContainText( 'Good' );
+		await page.getByLabel( 'Device' ).selectOption( 'phone' );
+		await page.getByRole( 'button', { name: 'Filter' } ).click();
+		await expect( page ).toHaveURL( /device=phone/ );
+		await expect( page.locator( '.nav-tab', { hasText: 'Pages' } ) ).toHaveAttribute( 'href', /device=phone/ );
 	} );
 } );
