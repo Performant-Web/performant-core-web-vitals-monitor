@@ -9,6 +9,8 @@ namespace Performant\CoreWebVitalsMonitor;
 
 use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Core\Jobs;
+use Performant\CoreWebVitalsMonitor\Jobs\Daily;
+use Performant\CoreWebVitalsMonitor\Jobs\PauseCheck;
 
 /**
  * Sets one site up, and removes it again on uninstall (SPEC §9, §11, §14).
@@ -244,6 +246,11 @@ final class Lifecycle {
 		);
 
 		update_option( 'perfvitals_db_version', self::DB_VERSION, true );
+
+		Daily::schedule();
+		if ( '1' === (string) get_option( 'perfvitals_measuring', '0' ) ) {
+			PauseCheck::schedule();
+		}
 	}
 
 	/**

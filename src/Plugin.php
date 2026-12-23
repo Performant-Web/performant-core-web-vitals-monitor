@@ -33,6 +33,8 @@ final class Plugin {
 		add_action( 'wp_uninitialize_site', array( Lifecycle::class, 'uninitialize_site' ) );
 		Collect\Route::init();
 		Front\Tag::init();
+		Jobs\PauseCheck::register();
+		Jobs\Daily::register();
 
 		/**
 		 * Fires once the plugin has booted.
