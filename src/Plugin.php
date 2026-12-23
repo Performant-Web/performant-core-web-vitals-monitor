@@ -40,6 +40,9 @@ final class Plugin {
 		Jobs\Daily::register();
 		Jobs\Record::register();
 		Changes\Recorder::init();
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'performant-vitals', Cli::class );
+		}
 
 		/**
 		 * Fires once the plugin has booted.

@@ -31,6 +31,7 @@ Open Tools → Core Web Vitals, press "Copy diagnostics" at the foot of the scre
 
 = 0.1.0 =
 * In development.
+* WP-CLI: `wp performant-vitals status`, `wp performant-vitals measuring <on|off>` and `wp performant-vitals list` (pages or templates, table, JSON or CSV), with exit codes 0, 1 (a table is missing) and 2 (a wrong argument).
 * Copy diagnostics at the foot of the screen, and the plugin's section in Site Health → Info: settings, counts, jobs and the latest log lines, never the Google key.
 * Tools → Core Web Vitals → Changes: change days, newest first, each with its rows, a before-and-after comparison, and a form to add or delete your own dated notes.
 * Tools → Core Web Vitals → Overview: a 90-day timeline, one small chart each for LCP, INP and CLS, with the good and poor lines and a mark on each day with a change.
