@@ -197,4 +197,15 @@ class StoreTest extends WP_UnitTestCase {
 		$this->assertSame( 4800, Store::views_on( self::DAY ) );
 		$this->assertNull( Store::day_to_fold( '2026-12-02', 1000 ) );
 	}
+
+	public function test_views_between_sums_the_days_inclusive_and_latest_day_is_the_largest(): void {
+		$this->assertSame( 0, Store::views_between( '2026-12-01', '2026-12-31' ) );
+		$this->assertNull( Store::latest_day() );
+		foreach ( array( '2026-11-30', '2026-12-01', '2026-12-03', '2026-12-04' ) as $day ) {
+			Store::add_sample( $day, 'home', 'front', 'phone', array( 'l' => 1 ) );
+			Store::add_sample( $day, 'home', 'front', 'phone', array( 'l' => 1 ) );
+		}
+		$this->assertSame( 4, Store::views_between( '2026-12-01', '2026-12-03' ) );
+		$this->assertSame( '2026-12-04', Store::latest_day() );
+	}
 }

@@ -9,6 +9,7 @@ namespace Performant\CoreWebVitalsMonitor\Admin;
 
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Rest;
+use Performant\CoreWebVitalsMonitor\Status;
 use Performant\CoreWebVitalsMonitor\Store;
 
 /**
@@ -121,6 +122,7 @@ final class Screen {
 		}
 		$current = self::current_tab();
 		echo '<div class="wrap"><h1>' . esc_html__( 'Core Web Vitals', 'performant-core-web-vitals-monitor' ) . '</h1>';
+		echo Status::render(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
 		echo '<nav class="nav-tab-wrapper">';
 		foreach ( self::tabs() as $slug => $label ) {
 			$url = add_query_arg(
