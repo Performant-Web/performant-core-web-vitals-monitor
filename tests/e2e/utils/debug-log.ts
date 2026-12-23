@@ -115,3 +115,12 @@ export function securityProbe( action: 'on' | 'off' ): void {
 			: 'rm -f wp-content/mu-plugins/perfvitals-security-probe.php'
 	);
 }
+
+/** Test-only: the collect route answers 403 (tests/e2e/fixtures/collect-blocker.php). */
+export function collectBlocker( on: boolean ): void {
+	testsCli(
+		on
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-core-web-vitals-monitor/tests/e2e/fixtures/collect-blocker.php wp-content/mu-plugins/perfvitals-collect-blocker.php'
+			: 'rm -f wp-content/mu-plugins/perfvitals-collect-blocker.php'
+	);
+}
