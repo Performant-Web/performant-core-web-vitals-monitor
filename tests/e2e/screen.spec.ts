@@ -50,6 +50,7 @@ test.describe( 'Screen', () => {
 		await expect( page.locator( 'table.wp-list-table tbody tr' ) ).toHaveCount( 3 );
 		await expect( page.locator( 'table.wp-list-table tbody tr' ).first() ).toContainText( 'single:page' );
 		await page.locator( 'table.wp-list-table tbody tr' ).first().getByRole( 'link' ).click();
+		await expect( page ).toHaveURL( /tab=pages/ );
 		await expect( page ).toHaveURL( /template=single:page|template=single%3Apage/ );
 	} );
 	test( 'the Pages tab lists 50 rows and filters to a template', async ( { admin, page } ) => {
