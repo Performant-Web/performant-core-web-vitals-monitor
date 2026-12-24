@@ -66,7 +66,7 @@ class ReadmeTest extends WP_UnitTestCase {
 		$end     = strpos( $readme, "== Frequently Asked Questions ==\n" );
 		$section = substr( $readme, (int) $start, (int) $end - (int) $start );
 		$this->assertNotFalse( $start, 'readme.txt has no External services section.' );
-		$this->assertStringContainsString( 'Service: Google Chrome UX Report API, https://developer.chrome.com/docs/crux/api', $section );
+		$this->assertStringContainsString( 'Service: Google Chrome UX Report API, https://chromeuxreport.googleapis.com', $section );
 		$this->assertStringContainsString( 'chromeuxreport.googleapis.com', $section );
 		$this->assertStringContainsString( '`wp performant-vitals google refresh`', $section );
 		foreach ( array( 'https://policies.google.com/terms', 'https://developers.google.com/terms', 'https://policies.google.com/privacy' ) as $link ) {
