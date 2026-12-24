@@ -22,6 +22,8 @@ class TagTest extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		$this->set_permalink_structure( '/%postname%/' );
+		$this->home_before = (string) get_option( 'home' );
+		$this->site_before = (string) get_option( 'siteurl' );
 		update_option( 'perfvitals_secret', 'test-secret' );
 		update_option( 'perfvitals_measuring', '1' );
 		update_option( 'perfvitals_paused_day', '' );
@@ -33,6 +35,36 @@ class TagTest extends WP_UnitTestCase {
 		remove_all_actions( 'wp_enqueue_scripts' );
 		\Performant\CoreWebVitalsMonitor\Front\Tag::init();
 		add_action( 'wp_footer', 'wp_print_footer_scripts', 20 );
+	}
+
+	/**
+	 * Site URLs as the test site had them, restored after each test.
+	 *
+	 * @var string
+	 */
+	private string $home_before = '';
+
+	/**
+	 * Site URL as the test site had it.
+	 *
+	 * @var string
+	 */
+	private string $site_before = '';
+
+	public function tear_down() {
+		update_option( 'home', $this->home_before );
+		update_option( 'siteurl', $this->site_before );
+		parent::tear_down();
+	}
+
+	/**
+	 * Set both site URLs.
+	 *
+	 * @param string $url Site URL.
+	 */
+	private function set_site_url( string $url ): void {
+		update_option( 'home', $url );
+		update_option( 'siteurl', $url );
 	}
 
 	/**
@@ -160,5 +192,28 @@ class TagTest extends WP_UnitTestCase {
 		$html = $this->footer( get_permalink( $id ) );
 		$this->assertStringContainsString( 'b=' . chr( 92 ) . 'u003C2' . chr( 92 ) . 'u003E', $html );
 		$this->assertStringNotContainsString( 'b=<2>', $html );
+	}
+
+	/**
+	 * A site in a subdirectory: the collect address includes the path, the page key is still the post.
+	 */
+	public function test_subdirectory_install(): void {
+		$this->set_site_url( 'http://example.org/blog' );
+		$id     = self::factory()->post->create();
+		$config = $this->config( $this->footer( get_permalink( $id ) ) );
+		$this->assertSame( rest_url( 'performant-vitals/v1/collect' ), $config['u'] );
+		$this->assertStringContainsString( '/blog/', $config['u'] );
+		$this->assertSame( 'post:' . $id, $config['k'] );
+	}
+
+	/**
+	 * An http:// home: a measured post prints the tag, and its collect address stays http://.
+	 */
+	public function test_http_home(): void {
+		$this->set_site_url( 'http://plain.example.org' );
+		$id     = self::factory()->post->create();
+		$config = $this->config( $this->footer( get_permalink( $id ) ) );
+		$this->assertStringStartsWith( 'http://plain.example.org/', $config['u'] );
+		$this->assertSame( 'post:' . $id, $config['k'] );
 	}
 }

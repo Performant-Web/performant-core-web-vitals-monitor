@@ -168,4 +168,26 @@ class StatsTest extends WP_UnitTestCase {
 		$this->expectException( InvalidArgumentException::class );
 		Stats::templates( 7, 'tablet' );
 	}
+
+	/**
+	 * A persistent object cache gives the same figures, and a rate change made through update_option is what is read next.
+	 */
+	public function test_persistent_object_cache_gives_the_same_figures(): void {
+		Lab::load( 'site-20' );
+		$without = Stats::figures( 'site', '', 28, 'all' );
+
+		$was = wp_using_ext_object_cache( true );
+		try {
+			wp_cache_flush();
+			Lab::load( 'site-20' );
+			$with = Stats::figures( 'site', '', 28, 'all' );
+			update_option( 'perfvitals_rate', 48 );
+			$rate = \Performant\CoreWebVitalsMonitor\Sampling::rate();
+		} finally {
+			wp_using_ext_object_cache( $was );
+		}
+
+		$this->assertSame( $without, $with );
+		$this->assertSame( 48, $rate );
+	}
 }

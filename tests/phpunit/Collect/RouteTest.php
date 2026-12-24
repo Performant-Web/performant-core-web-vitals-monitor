@@ -262,4 +262,34 @@ class RouteTest extends WP_UnitTestCase {
 	private static function format_at( string $format, int $time ): string {
 		return ( new \DateTimeImmutable( '@' . $time ) )->setTimezone( wp_timezone() )->format( $format );
 	}
+
+	/**
+	 * Plain permalinks: the tag's address is the ?rest_route= form, and a sample posted there stores one row.
+	 */
+	public function test_plain_permalinks_store_a_sample() {
+		$this->set_permalink_structure( '' );
+		$this->assertStringContainsString( '?rest_route=/performant-vitals/v1/collect', rest_url( 'performant-vitals/v1/collect' ) );
+		$this->post( $this->message() );
+		$rows = $this->rows();
+		$this->assertCount( 1, $rows );
+		$this->assertSame( '1', (string) $rows[0]['views'] );
+	}
+
+	/**
+	 * A tag cached before the plugin was deactivated: the route is gone, WordPress answers its own 404, nothing is stored.
+	 */
+	public function test_tag_cached_before_deactivation_gets_404_and_stores_nothing() {
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WordPress's own REST server global.
+		$saved                     = $GLOBALS['wp_rest_server'];
+		$GLOBALS['wp_rest_server'] = new \WP_REST_Server(); // A server without the plugin's routes.
+		try {
+			$response = $this->post( $this->message() );
+		} finally {
+			$GLOBALS['wp_rest_server'] = $saved;
+		}
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+		$this->assertSame( 404, $response->get_status() );
+		$this->assertSame( 'rest_no_route', $response->get_data()['code'] );
+		$this->assertSame( array(), $this->rows() );
+	}
 }
