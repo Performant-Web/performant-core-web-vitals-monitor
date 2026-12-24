@@ -3,7 +3,9 @@ import type { Page, Request } from '@playwright/test';
 import { wpCli } from './utils/debug-log';
 import { asVisitor, clearViews, createPost, deletePost, setVisibility, storedViews } from './utils/measure';
 
-// SPEC F1 (the script), Must never 3, 4, 9 and 10. Chromium only; values are asserted in range, never as timings.
+// SPEC F1 (the script), Must never 3, 4, 9 and 10. Runs in Chromium, Firefox and WebKit (SPEC §12);
+// values are asserted in range, never as timings. CLS (`c`) is Chromium's only (SPEC §11), and the
+// navigator.webdriver test runs on Chromium only.
 const SLUG = 'performant-core-web-vitals-monitor';
 const KEYS = [ 'k', 't', 's', 'd', 'l', 'i', 'c' ];
 
@@ -41,7 +43,7 @@ test.describe( 'measure: the script on a measured page', () => {
 		wpCli( 'option update perfvitals_rate 100' );
 	} );
 
-	test( 'one view, clicked once and hidden, stores one sample', async ( { page } ) => {
+	test( 'one view, clicked once and hidden, stores one sample', async ( { page, browserName } ) => {
 		await asVisitor( page );
 		const posts = watchPosts( page );
 		await page.goto( `/?p=${ postId }` );
@@ -51,6 +53,11 @@ test.describe( 'measure: the script on a measured page', () => {
 		const message = JSON.parse( posts[ 0 ].postData() ?? '{}' );
 		if ( 'l' in message ) {
 			expect( message.l ).toBeGreaterThan( 0 );
+		}
+		if ( browserName !== 'chromium' ) {
+			// SPEC §11: Firefox and WebKit have no CLS; a desktop browser has no userAgentData and no "Mobi".
+			expect( message ).not.toHaveProperty( 'c' );
+			expect( message.d ).toBe( 'd' );
 		}
 		await expect.poll( () => storedViews( `post:${ postId }` ) ).toBe( 1 );
 	} );
@@ -71,7 +78,9 @@ test.describe( 'measure: the script on a measured page', () => {
 		}
 	} );
 
-	test( 'an automated browser sends nothing', async ( { page } ) => {
+	test( 'an automated browser sends nothing', async ( { page, browserName } ) => {
+		// The one test that leaves navigator.webdriver true, so it runs on Chromium only.
+		test.skip( browserName !== 'chromium', 'navigator.webdriver is true in this test; run on Chromium only' );
 		await asVisitor( page, undefined, true );
 		const posts = watchPosts( page );
 		await page.goto( `/?p=${ postId }` );
