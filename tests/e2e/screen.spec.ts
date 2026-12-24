@@ -11,16 +11,13 @@ test.describe( 'Screen', () => {
 
 	test( 'the switch runs Test and the collect request carries no cookie', async ( { admin, page } ) => {
 		await admin.visitAdminPage( SCREEN );
-		let cookie: string | undefined = 'unset';
-		page.on( 'request', ( request ) => {
-			if ( request.url().includes( 'performant-vitals' ) && request.url().includes( 'collect' ) ) {
-				cookie = request.headers()[ 'cookie' ];
-			}
-		} );
+		// request.headers() leaves out security headers such as cookie; allHeaders() includes them.
+		const collect = page.waitForRequest( ( request ) => request.url().includes( 'performant-vitals' ) && request.url().includes( 'collect' ) );
 		await page.getByLabel( 'Measure real visitors' ).check();
 		await page.getByRole( 'button', { name: 'Save' } ).first().click();
+		const headers = await ( await collect ).allHeaders();
 		await expect( page.getByText( 'The measurement address answers.' ) ).toBeVisible();
-		expect( cookie ).toBeUndefined();
+		expect( headers ).not.toHaveProperty( 'cookie' );
 	} );
 
 	test( 'a blocked collect address is reported and measuring stays on', async ( { admin, page } ) => {
