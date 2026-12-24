@@ -160,7 +160,7 @@ class DailyTest extends WP_UnitTestCase {
 		Lifecycle::activate();
 		$next = Jobs::status( 'daily' )['scheduled'];
 		$this->assertNotNull( $next );
-		$this->assertSame( '00:15', wp_date( 'H:i', $next ) );
+		$this->assertSame( '00:15', ( new \DateTimeImmutable( '@' . $next ) )->setTimezone( wp_timezone() )->format( 'H:i' ) );
 		$this->assertNull( Jobs::status( 'pause_check' )['scheduled'] );
 
 		Jobs::unschedule_all();
