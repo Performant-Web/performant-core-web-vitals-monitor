@@ -3,7 +3,7 @@ import { wpCli } from './utils/debug-log';
 import { asVisitor, clearViews, createPost, deletePost, setVisibility } from './utils/measure';
 
 // SPEC Must never 3 and 4: a measured page view leaves the browser's cookies and storage as they were
-// and talks only to the site itself.
+// and talks only to the site itself. Runs in Chromium and WebKit (SPEC §12, issue #89).
 test.use( { storageState: { cookies: [], origins: [] } } );
 
 test( 'a measured view changes no cookie or storage and contacts no other host', async ( { page, baseURL } ) => {

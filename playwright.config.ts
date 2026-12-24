@@ -54,10 +54,17 @@ export default defineConfig( {
 	},
 	// Google Chrome stable with its sandbox on, as users run it (factory wp-stack README,
 	// factory#61). Never --no-sandbox.
+	// WebKit runs only the two front-end specs (SPEC §12, F1): the script is the one thing whose
+	// behaviour differs by browser (no CLS in WebKit, SPEC §11). Firefox is not in the dev image yet.
 	projects: [
 		{
 			name: 'chrome',
 			use: { ...devices[ 'Desktop Chrome' ], channel: channel || undefined, launchOptions: { chromiumSandbox: true } },
+		},
+		{
+			name: 'webkit',
+			testMatch: /(measure|no-identifiers)\.spec\.ts$/,
+			use: { ...devices[ 'Desktop Safari' ] },
 		},
 	],
 } );
