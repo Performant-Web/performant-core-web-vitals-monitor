@@ -109,6 +109,50 @@ class CompareTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'Post: LCP 3.4 s → 1.9 s, improved' ), $r['templates'] );
 	}
 
+	/**
+	 * Daily rows for post:1 on a phone, and change days, relative to today.
+	 *
+	 * @param array<int,array<string,int>> $days    Days ago to counts.
+	 * @param int[]                        $changes Days ago with a change.
+	 */
+	private function seed_days( array $days, array $changes ): void {
+		$daily = array();
+		foreach ( $days as $ago => $counts ) {
+			$daily[] = array( 'days_ago' => $ago, 'page_key' => 'post:1', 'template' => 'single:post', 'device' => 'phone', 'counts' => $counts );
+		}
+		$log = array();
+		foreach ( $changes as $ago ) {
+			$log[] = array( 'days_ago' => $ago, 'kind' => 'updated', 'subject' => 'plugin', 'slug' => "a{$ago}/a.php", 'name' => "A{$ago}" );
+		}
+		Lab::load_rows( array( 'daily' => $daily, 'changes' => $log ) );
+	}
+
+	/**
+	 * Before is D−7 to D−1 and after D+1 to D+7, both ends included: slow days just
+	 * outside them, and on D itself, must not count, and 20 samples (10 on each edge
+	 * day) are enough to compare.
+	 */
+	public function test_ranges_stop_at_their_edges(): void {
+		$slow = array( 'l6' => 100 );
+		$fast = array( 'l3' => 10 );
+		$this->seed_days( array( 18 => $slow, 17 => $fast, 11 => $fast, 10 => $slow, 9 => $fast, 3 => $fast, 2 => $slow ), array( 10 ) );
+		$r = Compare::for_day( $this->day( 10 ), 'all' );
+		$this->assertSame( 'steady', $r['result'], $r['text'] );
+		$this->assertSame( 'No change in rating: LCP 1.9 s → 1.9 s', $r['text'] );
+		$this->assertSame( 20, $r['metrics']['before']['lcp']['n'] );
+		$this->assertSame( 20, $r['metrics']['after']['lcp']['n'] );
+	}
+
+	public function test_other_changes_are_the_seven_days_either_side(): void {
+		$this->seed_days( array(), array( 18, 17, 10, 3, 2 ) );
+		$r   = Compare::for_day( $this->day( 10 ), 'all' );
+		$fmt = (string) get_option( 'date_format' );
+		$this->assertSame(
+			array( wp_date( $fmt, strtotime( $this->day( 17 ) . ' 12:00' ) ), wp_date( $fmt, strtotime( $this->day( 3 ) . ' 12:00' ) ) ),
+			$r['others']
+		);
+	}
+
 	public function test_for_days_equals_for_day_in_three_queries() {
 		global $wpdb;
 		foreach ( array( 'change-worse', 'change-pair' ) as $scenario ) {
