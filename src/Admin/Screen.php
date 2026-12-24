@@ -86,6 +86,7 @@ final class Screen {
 			'pages'     => __( 'Pages', 'performant-core-web-vitals-monitor' ),
 			'templates' => __( 'Templates', 'performant-core-web-vitals-monitor' ),
 			'changes'   => __( 'Changes', 'performant-core-web-vitals-monitor' ),
+			'google'    => __( 'Google', 'performant-core-web-vitals-monitor' ),
 		);
 	}
 
@@ -154,19 +155,14 @@ final class Screen {
 		if ( in_array( $current, array( 'overview', 'pages', 'templates', 'changes' ), true ) ) {
 			echo Overview::filters_html( $current, 'pages' === $current ? Report::pages_filters_html() : '', 'changes' !== $current ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
 		}
-		if ( 'changes' === $current ) {
-			echo ChangesTab::html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
-		}
-		if ( 'pages' === $current ) {
-			echo Report::pages_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
-		}
-		if ( 'overview' === $current ) {
-			echo self::switch_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
-			echo Overview::html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
-		}
-		if ( 'templates' === $current ) {
-			echo Report::templates_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
-		}
+		$tabs = array(
+			'overview'  => static fn(): string => self::switch_html() . Overview::html(),
+			'pages'     => array( Report::class, 'pages_html' ),
+			'templates' => array( Report::class, 'templates_html' ),
+			'changes'   => array( ChangesTab::class, 'html' ),
+			'google'    => array( GoogleTab::class, 'html' ),
+		);
+		echo call_user_func( $tabs[ $current ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
 		if ( isset( $_GET['view'] ) && 'diagnostics' === $_GET['view'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Display only, compared to a constant.
 			echo self::diagnostics_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
 		}

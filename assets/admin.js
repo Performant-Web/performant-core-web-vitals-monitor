@@ -10,6 +10,8 @@
 		} );
 	}
 
+	googleButtons();
+
 	var config = window.perfvitalsAdmin;
 	var out = document.getElementById( 'perfvitals-test-result' );
 	if ( ! config || ! out || ! window.wp || ! window.wp.apiFetch ) {
@@ -75,6 +77,68 @@
 				path: '/performant-vitals/v1/settings',
 				method: 'POST',
 				data: { keep_data: keep.checked },
+			} );
+		} );
+	}
+
+	// F7: post the Google buttons to Crux\Routes; on 200 reload, else show the route's message.
+	function googleButtons() {
+		if ( ! window.wp || ! window.wp.apiFetch ) {
+			return;
+		}
+		function notice( text ) {
+			var box = document.getElementById( 'perfvitals-google-notice' );
+			if ( ! box ) {
+				box = document.createElement( 'div' );
+				box.id = 'perfvitals-google-notice';
+				box.setAttribute( 'aria-live', 'polite' );
+				var nav = document.querySelector( '.nav-tab-wrapper' );
+				if ( ! nav ) {
+					return;
+				}
+				nav.parentNode.insertBefore( box, nav.nextSibling );
+			}
+			box.innerHTML = '';
+			var div = document.createElement( 'div' );
+			div.className = 'notice notice-error inline';
+			var p = document.createElement( 'p' );
+			p.textContent = text;
+			div.appendChild( p );
+			box.appendChild( div );
+		}
+		function post( button, path, method, data ) {
+			button.disabled = true;
+			window.wp
+				.apiFetch( { path: '/performant-vitals/v1/google/' + path, method: method, data: data } )
+				.then( function () {
+					window.location.reload();
+				} )
+				.catch( function ( error ) {
+					button.disabled = false;
+					notice( error && error.message ? error.message : String( error ) );
+				} );
+		}
+		function on( id, handler ) {
+			var button = document.getElementById( id );
+			if ( button ) {
+				button.addEventListener( 'click', function () {
+					handler( button );
+				} );
+			}
+		}
+		on( 'perfvitals-google-save', function ( button ) {
+			var field = document.getElementById( 'perfvitals-google-key' );
+			post( button, 'key', 'POST', { key: field ? field.value : '' } );
+		} );
+		on( 'perfvitals-google-refresh', function ( button ) {
+			post( button, 'refresh', 'POST', {} );
+		} );
+		on( 'perfvitals-google-disconnect', function ( button ) {
+			post( button, 'key', 'DELETE', {} );
+		} );
+		document.querySelectorAll( '.perfvitals-google-page' ).forEach( function ( button ) {
+			button.addEventListener( 'click', function () {
+				post( button, 'page', 'POST', { page_key: button.getAttribute( 'data-page-key' ) } );
 			} );
 		} );
 	}

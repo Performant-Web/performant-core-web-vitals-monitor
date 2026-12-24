@@ -188,6 +188,40 @@ final class Buckets {
 	}
 
 	/**
+	 * Rating slug of a bare p75 such as Google's (F7): none for null, else as rating().
+	 *
+	 * @param string     $metric lcp, inp or cls.
+	 * @param float|null $value  The p75, or null when there is none.
+	 */
+	public static function rate_value( string $metric, ?float $value ): string {
+		return self::rating( $metric, null === $value ? null : self::bare( $value ) );
+	}
+
+	/**
+	 * A bare p75 as text, as format() does; "no figures" for null (F7).
+	 *
+	 * @param string     $metric lcp, inp or cls.
+	 * @param float|null $value  The p75, or null when there is none.
+	 */
+	public static function format_value( string $metric, ?float $value ): string {
+		return null === $value ? __( 'no figures', 'performant-core-web-vitals-monitor' ) : self::format( $metric, self::bare( $value ) );
+	}
+
+	/**
+	 * A bare value in p75()'s shape.
+	 *
+	 * @param float $value The p75.
+	 * @return array{value:float,open:bool,n:int}
+	 */
+	private static function bare( float $value ): array {
+		return array(
+			'value' => $value,
+			'open'  => false,
+			'n'     => self::MIN_SAMPLES,
+		);
+	}
+
+	/**
 	 * Must never 7 text.
 	 *
 	 * @param int $n Samples so far.

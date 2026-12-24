@@ -24,3 +24,5 @@
 .perfvitals-chart .perfvitals-good{stroke:#00a32a}
 .perfvitals-chart .perfvitals-poor{stroke:#d63638}
 .perfvitals-chart .perfvitals-mark{stroke:#50575e;stroke-width:2}
+.perfvitals-google-line{margin-top:4px;color:#50575e}
+.perfvitals-google-steps{list-style:decimal;margin-left:20px}
