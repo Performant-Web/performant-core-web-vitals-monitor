@@ -8,9 +8,13 @@
 	},
 	"scripts": {
 		"env": "wp-env",
+		"build": "wp-scripts build ./assets/src/vitals.js --output-path=assets",
 		"test:php": "wp-env run tests-cli --env-cwd=wp-content/plugins/performant-core-web-vitals-monitor vendor/bin/phpunit",
 		"test:e2e": "playwright test",
 		"dist": "rm -rf dist && mkdir -p dist/performant-core-web-vitals-monitor && rsync -a --exclude-from=.distignore ./ dist/performant-core-web-vitals-monitor/"
+	},
+	"dependencies": {
+		"web-vitals": "6.2.3"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.65.2",
