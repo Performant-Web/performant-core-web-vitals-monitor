@@ -238,7 +238,8 @@ final class Report {
 		}
 		$out  = '<a href="' . esc_url( $link ) . '">' . esc_html( $name ) . '</a>';
 		$out .= '<div class="row-actions"><span class="view"><a href="' . esc_url( $link ) . '">' . esc_html__( 'View page', 'performant-core-web-vitals-monitor' ) . '</a> | </span>';
-		return $out . '<span class="psi"><a href="' . esc_url( self::PSI_URL . rawurlencode( $link ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Test in PageSpeed Insights', 'performant-core-web-vitals-monitor' ) . '</a></span></div>';
+		$out .= '<span class="psi"><a href="' . esc_url( self::PSI_URL . rawurlencode( $link ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Test in PageSpeed Insights', 'performant-core-web-vitals-monitor' ) . '</a></span>';
+		return $out . GoogleTab::row_action( (string) $row['page_key'] ) . '</div>' . GoogleTab::page_line( (string) $row['page_key'] );
 	}
 
 	/**

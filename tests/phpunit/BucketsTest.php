@@ -140,4 +140,29 @@ class BucketsTest extends WP_UnitTestCase {
 		$this->assertSame( 'needs-improvement', Buckets::rating( 'cls', $value( 0.2 ) ) );
 		$this->assertSame( 'good', Buckets::rating( 'inp', $value( 200 ) ) );
 	}
+
+	public function test_rate_and_format_googles_bare_p75s_at_each_threshold() {
+		$cases = array(
+			array( 'lcp', 2500.0, 'good', '2.5 s' ),
+			array( 'lcp', 2501.0, 'needs-improvement', '2.5 s' ),
+			array( 'lcp', 4000.0, 'needs-improvement', '4.0 s' ),
+			array( 'lcp', 4001.0, 'poor', '4.0 s' ),
+			array( 'inp', 200.0, 'good', '200 ms' ),
+			array( 'inp', 201.0, 'needs-improvement', '200 ms' ),
+			array( 'inp', 500.0, 'needs-improvement', '500 ms' ),
+			array( 'inp', 501.0, 'poor', '500 ms' ),
+			array( 'cls', 0.1, 'good', '0.10' ),
+			array( 'cls', 0.11, 'needs-improvement', '0.11' ),
+			array( 'cls', 0.25, 'needs-improvement', '0.25' ),
+			array( 'cls', 0.26, 'poor', '0.26' ),
+		);
+		foreach ( $cases as list( $metric, $value, $rating, $text ) ) {
+			$this->assertSame( $rating, Buckets::rate_value( $metric, $value ), "$metric $value" );
+			$this->assertSame( $text, Buckets::format_value( $metric, $value ), "$metric $value" );
+		}
+		foreach ( array( 'lcp', 'inp', 'cls' ) as $metric ) {
+			$this->assertSame( 'none', Buckets::rate_value( $metric, null ) );
+			$this->assertSame( 'no figures', Buckets::format_value( $metric, null ) );
+		}
+	}
 }
