@@ -8,6 +8,8 @@
 namespace Performant\CoreWebVitalsMonitor\Tests\Admin;
 
 use Performant\CoreWebVitalsMonitor\Admin\Overview;
+use Performant\CoreWebVitalsMonitor\Admin\ChangesTab;
+use Performant\CoreWebVitalsMonitor\Admin\Report;
 use Performant\CoreWebVitalsMonitor\Admin\Screen;
 use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
@@ -144,7 +146,7 @@ class ScreenTest extends WP_UnitTestCase {
 		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
 		Lab::load( $scenario );
 		$_GET = $get;
-		return Screen::templates_html();
+		return Report::templates_html();
 	}
 
 	public function test_templates_flags() {
@@ -171,7 +173,7 @@ class ScreenTest extends WP_UnitTestCase {
 	public function test_template_label_and_link() {
 		$html = $this->templates( 'order', array( 'window' => '7', 'device' => 'phone' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
 		$this->assertStringContainsString( '>Page</a><br><code>single:page</code>', $html );
-		$this->assertMatchesRegularExpression( '/tab=pages&#038;template=single:page&#038;window=7&#038;device=phone|tab=pages&amp;template=single:page&amp;window=7&amp;device=phone/', $html );
+		$this->assertStringContainsString( 'tab=pages&#038;template=single:page&#038;window=7&#038;device=phone', $html );
 		Lab::load_rows(
 			array(
 				'daily' => array(
@@ -179,7 +181,7 @@ class ScreenTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$this->assertStringContainsString( '>single:gone</a>', Screen::templates_html() );
+		$this->assertStringContainsString( '>single:gone</a>', Report::templates_html() );
 	}
 
 	public function test_templates_empty_states() {
@@ -188,16 +190,16 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 1, substr_count( $html, '<tr><td colspan' ) );
 		global $wpdb;
 		$wpdb->query( 'DELETE FROM ' . Lifecycle::table( 'daily' ) ); // phpcs:ignore WordPress.DB
-		$html = Screen::templates_html();
+		$html = Report::templates_html();
 		$this->assertStringContainsString( 'Nothing is measured yet.', $html );
 		$this->assertStringContainsString( 'Go to the Overview', $html );
 		$this->assertStringNotContainsString( '<table', $html );
 		update_option( 'perfvitals_measuring', '1' );
-		$this->assertStringContainsString( 'Waiting for the first visits.', Screen::templates_html() );
+		$this->assertStringContainsString( 'Waiting for the first visits.', Report::templates_html() );
 		Lab::load( 'order' );
-		$this->assertStringNotContainsString( 'Measuring is off.', Screen::templates_html() );
+		$this->assertStringNotContainsString( 'Measuring is off.', Report::templates_html() );
 		update_option( 'perfvitals_measuring', '0' );
-		$this->assertStringContainsString( 'Measuring is off.', Screen::templates_html() );
+		$this->assertStringContainsString( 'Measuring is off.', Report::templates_html() );
 	}
 
 	public function test_templates_query_budget() {
@@ -205,7 +207,7 @@ class ScreenTest extends WP_UnitTestCase {
 		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
 		Lab::load( 'order' );
 		$before = $wpdb->num_queries;
-		Screen::templates_html();
+		Report::templates_html();
 		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
 	}
 
@@ -213,7 +215,7 @@ class ScreenTest extends WP_UnitTestCase {
 		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
 		Lab::load( $scenario );
 		$_GET = $get;
-		return Screen::pages_html();
+		return Report::pages_html();
 	}
 
 	private function rows_in( string $html ): int {
@@ -225,16 +227,16 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 50, $this->rows_in( $html ) );
 		$this->assertStringContainsString( 'Page 1 of 20 (1,000 pages in all)', $html );
 		$_GET = array( 'template' => 'single:page' );
-		$html = Screen::pages_html();
+		$html = Report::pages_html();
 		$this->assertStringContainsString( 'Page 1 of 4 (200 pages in all)', $html );
 		$_GET = array( 'orderby' => 'visits', 'paged' => '99' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
-		$this->assertStringContainsString( 'Page 20 of 20', Screen::pages_html() );
+		$this->assertStringContainsString( 'Page 20 of 20', Report::pages_html() );
 		$_GET = array( 'orderby' => 'visits' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
-		$this->assertStringContainsString( '2,000', Screen::pages_html() );
+		$this->assertStringContainsString( '2,000', Report::pages_html() );
 		$_GET = array( 'rating' => 'poor' );
-		$this->assertStringContainsString( 'Nothing was measured for this period, device and filter.', Screen::pages_html() );
+		$this->assertStringContainsString( 'Nothing was measured for this period, device and filter.', Report::pages_html() );
 		$_GET = array( 'rating' => 'none' );
-		$this->assertStringContainsString( '1,000 pages in all', Screen::pages_html() );
+		$this->assertStringContainsString( '1,000 pages in all', Report::pages_html() );
 	}
 
 	public function test_pages_names_and_actions() {
@@ -243,14 +245,14 @@ class ScreenTest extends WP_UnitTestCase {
 		$draft = self::factory()->post->create( array( 'post_title' => 'Hidden one', 'post_status' => 'draft' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
 		$day   = static fn ( string $key, string $template ): array => array( 'days_ago' => 2, 'page_key' => $key, 'template' => $template, 'device' => 'phone', 'views' => 30, 'counts' => array( 'l2' => 30 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
 		Lab::load_rows( array( 'daily' => array( $day( 'post:' . $live, 'single:post' ), $day( 'post:' . $draft, 'single:post' ), $day( 'post:77777', 'single:post' ), $day( 'other', 'single:post' ), $day( 'date', 'date' ) ) ) );
-		$html  = Screen::pages_html();
+		$html  = Report::pages_html();
 		$this->assertStringContainsString( '(deleted) post:77777', $html );
 		$this->assertStringContainsString( '(unpublished) Hidden one', $html );
 		$this->assertStringContainsString( 'Other pages (Post)', $html );
 		$this->assertStringContainsString( 'Date archives', $html );
 		$this->assertSame( 1, substr_count( $html, 'View page' ) );
 		$link = get_permalink( $live );
-		$this->assertStringContainsString( 'href="' . esc_url( Screen::PSI_URL . rawurlencode( $link ) ) . '"', $html );
+		$this->assertStringContainsString( 'href="' . esc_url( Report::PSI_URL . rawurlencode( $link ) ) . '"', $html );
 		$this->assertStringContainsString( 'href="' . esc_url( $link ) . '"', $html );
 	}
 
@@ -262,7 +264,7 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Page 1 of 20', $old );
 		Lab::load_rows( array( 'daily' => array( array( 'days_ago' => 10, 'page_key' => 'home', 'template' => 'home', 'device' => 'phone', 'views' => 25, 'counts' => array( 'l3' => 25 ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
 		$_GET = array( 'window' => '7' );
-		$html = Screen::pages_html();
+		$html = Report::pages_html();
 		$this->assertStringContainsString( 'Nothing was measured for this period, device and filter.', $html );
 		$this->assertSame( 1, substr_count( $html, '<tr><td colspan' ) );
 	}
@@ -277,7 +279,7 @@ class ScreenTest extends WP_UnitTestCase {
 			return $sql;
 		};
 		add_filter( 'query', $count );
-		Screen::pages_html();
+		Report::pages_html();
 		remove_filter( 'query', $count );
 		// Queries of ours: not WordPress's lookups of the posts, terms and users named (SPEC §10).
 		$ours = array_filter(
@@ -292,7 +294,7 @@ class ScreenTest extends WP_UnitTestCase {
 		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
 		Lab::load( $scenario );
 		$_GET = $get;
-		return Screen::changes_html();
+		return ChangesTab::html();
 	}
 
 	public function test_changes_tab_shows_the_comparison() {
@@ -318,7 +320,7 @@ class ScreenTest extends WP_UnitTestCase {
 		global $wpdb;
 		$wpdb->query( 'TRUNCATE TABLE ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
 		$_GET = array();
-		$html = Screen::changes_html();
+		$html = ChangesTab::html();
 		$this->assertStringContainsString( 'No changes recorded yet. Updates, activations, deactivations and theme switches are listed here from', $html );
 		$this->assertStringContainsString( 'name="text"', $html );
 		// A plugin name with markup must reach the page escaped, so the test fails if esc_html() goes.
@@ -334,11 +336,11 @@ class ScreenTest extends WP_UnitTestCase {
 				'to_text'   => '2.0',
 			)
 		);
-		$html = Screen::changes_html();
+		$html = ChangesTab::html();
 		$this->assertStringNotContainsString( '<script>alert(1)', $html );
 		$this->assertStringContainsString( '&lt;script&gt;alert(1)&lt;/script&gt; &amp; Tom updated 1.0 → 2.0', $html );
 		Log::add_note( gmdate( 'Y-m-d' ), '<b>bold</b> & more' );
-		$html = Screen::changes_html();
+		$html = ChangesTab::html();
 		$this->assertStringNotContainsString( '<b>', $html );
 		$this->assertStringContainsString( 'Note: bold &amp; more', $html );
 		$this->assertStringContainsString( 'Delete', $html );
@@ -363,18 +365,18 @@ class ScreenTest extends WP_UnitTestCase {
 		}
 		$_GET   = array();
 		$before = $wpdb->num_queries;
-		$page1  = Screen::changes_html();
+		$page1  = ChangesTab::html();
 		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
 		$this->assertSame( 20, substr_count( $page1, '<h2>' ) );
 		$this->assertStringContainsString( 'Plugin1x', $page1 );
 		$this->assertStringNotContainsString( 'Plugin21x', $page1 );
 		$_GET  = array( 'paged' => '2' );
-		$page2 = Screen::changes_html();
+		$page2 = ChangesTab::html();
 		$this->assertSame( 5, substr_count( $page2, '<h2>' ) );
 		$this->assertStringContainsString( 'Plugin25x', $page2 );
 		// Out of range: the last page shows its days, not the "no changes at all" text.
 		$_GET  = array( 'paged' => '3' );
-		$page3 = Screen::changes_html();
+		$page3 = ChangesTab::html();
 		$this->assertStringNotContainsString( 'No changes recorded yet', $page3 );
 		$this->assertSame( 5, substr_count( $page3, '<h2>' ) );
 		$this->assertStringContainsString( 'Plugin25x', $page3 );
@@ -391,7 +393,7 @@ class ScreenTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		foreach ( array( 'post_note', 'post_note_delete' ) as $handler ) {
 			try {
-				Screen::$handler();
+				ChangesTab::$handler();
 				$this->fail( 'A subscriber got through.' );
 			} catch ( \WPDieException $e ) {
 				$this->assertStringContainsString( 'not allowed', $e->getMessage() );
@@ -400,7 +402,7 @@ class ScreenTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->expectException( \WPDieException::class );
 		try {
-			Screen::post_note();
+			ChangesTab::post_note();
 		} finally {
 			$this->assertSame( 0, $count() );
 			$_POST = array();
@@ -424,7 +426,7 @@ class ScreenTest extends WP_UnitTestCase {
 			}
 		);
 		try {
-			Screen::post_note();
+			ChangesTab::post_note();
 			$this->fail( 'No redirect.' );
 		} catch ( \RuntimeException $e ) {
 			$this->assertStringContainsString( 'perfvitals_msg=perfvitals_note_length', $e->getMessage() );
