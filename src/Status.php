@@ -8,7 +8,8 @@
 namespace Performant\CoreWebVitalsMonitor;
 
 /**
- * Reads the run state and the options; the two Google lines come with F7.
+ * Reads the run state and the options. The Google key option (autoload off) is read only when
+ * Google's last answer calls for a line, so the usual header costs no extra query.
  */
 final class Status {
 
@@ -22,10 +23,12 @@ final class Status {
 		$measuring = '1' === (string) get_option( 'perfvitals_measuring', '0' );
 
 		$line = self::table_error( $state )
+			?? self::google_refused( $state )
 			?? self::test_failed( $state, $measuring )
 			?? self::paused( $measuring )
 			?? self::no_visits( $state, $measuring )
 			?? self::row_cap( $state )
+			?? self::google_failed( $state )
 			?? self::job_failed( $state )
 			?? self::daily_stale( $state );
 		if ( null !== $line ) {
@@ -109,7 +112,41 @@ final class Status {
 	}
 
 	/**
-	 * Line 3 of F8's table without Google: the last Test failed.
+	 * Connected, and Google refused the key on its last call (F8, red).
+	 *
+	 * @param array<string,mixed> $state Run state.
+	 * @return array{colour:string,code:string,text:string,fix:string}|null
+	 */
+	private static function google_refused( array $state ): ?array {
+		$status = $state['google_status'] ?? null;
+		if ( ! in_array( $status, array( 400, 401, 403 ), true ) || ! Crux\Saved::connected() ) {
+			return null;
+		}
+		return self::line( 'red', 'google_refused', __( 'Google no longer accepts the key.', 'performant-core-web-vitals-monitor' ), __( 'Copy the whole key; switch on the Chrome UX Report API in that Google Cloud project; if the key is restricted, allow this server.', 'performant-core-web-vitals-monitor' ) );
+	}
+
+	/**
+	 * Connected, and Google's last call in the past 24 hours hit the limit or got no answer (F8, amber).
+	 *
+	 * @param array<string,mixed> $state Run state.
+	 * @return array{colour:string,code:string,text:string,fix:string}|null
+	 */
+	private static function google_failed( array $state ): ?array {
+		$status = $state['google_status'] ?? null;
+		$failed = 429 === $status || 'error' === $status || ( is_int( $status ) && $status >= 500 );
+		if ( ! $failed || time() - (int) ( $state['google_at'] ?? 0 ) >= DAY_IN_SECONDS || ! Crux\Saved::connected() ) {
+			return null;
+		}
+		if ( 429 === $status ) {
+			return self::line( 'amber', 'google_busy', Crux\Routes::message( 'google_busy', '' ) );
+		}
+		$error = $state['google_error'] ?? null;
+		$why   = 'error' === $status && is_string( $error ) && '' !== $error ? $error : (string) $status;
+		return self::line( 'amber', 'google_unreachable', Crux\Routes::message( 'google_unreachable', $why ) );
+	}
+
+	/**
+	 * Line 3 of F8's table: the last Test failed.
 	 *
 	 * @param array<string,mixed> $state     Run state.
 	 * @param bool                $measuring Whether measuring is on.

@@ -194,10 +194,13 @@ final class Client {
 				'purpose' => 'crux',
 			)
 		);
+		$error  = $answer['error'] ?? null;
 		Lifecycle::update_state(
 			array(
 				'google_status' => $answer['status'] ?? 'error',
 				'google_at'     => time(),
+				// For the status header's "Could not reach Google" line; the key is taken out in case the error echoes the address.
+				'google_error'  => is_string( $error ) ? str_replace( $key, '…', $error ) : null,
 			)
 		);
 		return $answer;

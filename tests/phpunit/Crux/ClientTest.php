@@ -165,6 +165,32 @@ class ClientTest extends WP_UnitTestCase {
 		$this->assertSame( 'error', Lifecycle::state()['google_status'] );
 	}
 
+	public function test_the_error_is_noted_without_the_key_and_cleared_by_disconnect(): void {
+		$this->connect();
+		CruxLab::use( array( 'timeout' ) );
+		add_filter( 'pre_http_request', array( $this, 'echo_the_address' ), 20, 3 );
+		Client::refresh();
+		remove_filter( 'pre_http_request', array( $this, 'echo_the_address' ), 20 );
+		$error = Lifecycle::state()['google_error'];
+		$this->assertStringContainsString( 'timed out', $error );
+		$this->assertStringNotContainsString( self::KEY, $error );
+		Saved::disconnect();
+		$this->assertNull( Lifecycle::state()['google_error'] ?? null );
+	}
+
+	/**
+	 * Make the lab's error echo the address with the key, as some transports do.
+	 *
+	 * @param mixed  $answer The lab's answer.
+	 * @param array  $args   Request arguments.
+	 * @param string $url    The address.
+	 * @return mixed
+	 */
+	public function echo_the_address( $answer, $args, $url ) {
+		unset( $args );
+		return is_wp_error( $answer ) ? new \WP_Error( 'http_request_failed', $answer->get_error_message() . ' for ' . $url ) : $answer;
+	}
+
 	/**
 	 * A key of the wrong form is refused without a call.
 	 *

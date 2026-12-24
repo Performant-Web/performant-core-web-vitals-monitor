@@ -9,6 +9,7 @@ namespace Performant\CoreWebVitalsMonitor\Tests;
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound, WordPress.DB.DirectDatabaseQuery
 
+use Performant\CoreWebVitalsMonitor\Crux\Saved;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Sampling;
 use Performant\CoreWebVitalsMonitor\Status;
@@ -37,8 +38,24 @@ class StatusTest extends WP_UnitTestCase {
 				'failed_job'        => null,
 				'daily_finished_at' => null,
 				'rowcap_deleted'    => null,
+				'google_status'     => null,
+				'google_at'         => null,
+				'google_error'      => null,
 			)
 		);
+		delete_option( Saved::KEY );
+	}
+
+	/**
+	 * Connected, with Google's last answer.
+	 *
+	 * @param int|string  $status Google's last status, or 'error'.
+	 * @param int         $hours  How long ago it answered.
+	 * @param string|null $error  The error, for 'error'.
+	 */
+	private function google( $status, int $hours = 0, ?string $error = null ): void {
+		Saved::store_key( 'FAKEKEY-perfvitals-0123456789' );
+		Lifecycle::update_state( array( 'google_status' => $status, 'google_at' => time() - $hours * HOUR_IN_SECONDS, 'google_error' => $error ) );
 	}
 
 	private function on( int $hours = 0 ): void {
@@ -181,5 +198,69 @@ class StatusTest extends WP_UnitTestCase {
 		$this->assertSame( 'failed (403)', $d['Last Test'] );
 		$this->assertSame( '2', $d['Changes recorded'] );
 		$this->assertSame( 'ok', $d['Table'] );
+	}
+
+	public function test_google_refused_is_red_with_the_three_fixes(): void {
+		$this->google( 403 );
+		$h = Status::header();
+		$this->assertSame( array( 'red', 'google_refused', 'Google no longer accepts the key.' ), array( $h['colour'], $h['code'], $h['text'] ) );
+		$this->assertStringContainsString( 'Copy the whole key', $h['fix'] );
+		$this->assertStringContainsString( 'Chrome UX Report API', $h['fix'] );
+		$this->assertStringContainsString( 'allow this server', $h['fix'] );
+		$this->assertStringNotContainsString( 'FAKEKEY', Status::render() );
+	}
+
+	public function test_google_refused_loses_to_table_error_and_beats_failed_test(): void {
+		$this->on();
+		$this->google( 401 );
+		Lifecycle::update_state( array( 'last_test' => array( 'ok' => false, 'code' => '403' ) ) );
+		$this->assertSame( 'google_refused', Status::header()['code'] );
+		Lifecycle::update_state( array( 'table_error' => 'Boom' ) );
+		$this->assertSame( 'table_error', Status::header()['code'] );
+	}
+
+	public function test_google_quota_is_amber(): void {
+		$this->google( 429 );
+		$h = Status::header();
+		$this->assertSame( array( 'amber', 'google_busy', "Google's limit for this key is used up for the moment. Try again in a minute." ), array( $h['colour'], $h['code'], $h['text'] ) );
+	}
+
+	public function test_google_no_answer_is_amber_with_the_error(): void {
+		$this->google( 'error', 1, 'cURL error 28: Operation timed out' );
+		$h = Status::header();
+		$this->assertSame( array( 'amber', 'google_unreachable', 'Could not reach Google: cURL error 28: Operation timed out' ), array( $h['colour'], $h['code'], $h['text'] ) );
+		$this->google( 503 );
+		$this->assertSame( 'Could not reach Google: 503', Status::header()['text'] );
+	}
+
+	public function test_google_amber_comes_after_row_cap_and_before_failed_job(): void {
+		$this->google( 429 );
+		Lifecycle::update_state( array( 'failed_job' => array( 'job' => 'Daily', 'error' => 'x', 'time' => time() ) ) );
+		$this->assertSame( 'google_busy', Status::header()['code'] );
+		Lifecycle::update_state( array( 'rowcap_deleted' => 100 ) );
+		$this->assertSame( 'row_cap', Status::header()['code'] );
+	}
+
+	public function test_google_amber_goes_after_24_hours(): void {
+		$this->google( 429, 25 );
+		$this->assertSame( 'off', Status::header()['code'] );
+	}
+
+	public function test_google_lines_need_a_key_and_go_with_disconnect(): void {
+		$this->google( 403 );
+		Saved::disconnect();
+		$this->assertSame( 'off', Status::header()['code'] );
+		$this->google( 429 );
+		Saved::disconnect();
+		$this->assertSame( 'off', Status::header()['code'] );
+		Lifecycle::update_state( array( 'google_status' => 403, 'google_at' => time() ) );
+		$this->assertSame( 'off', Status::header()['code'] );
+	}
+
+	public function test_google_success_shows_no_line(): void {
+		$this->google( 200 );
+		$this->assertSame( 'off', Status::header()['code'] );
+		$this->google( 404 );
+		$this->assertSame( 'off', Status::header()['code'] );
 	}
 }

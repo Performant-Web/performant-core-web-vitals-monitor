@@ -12,8 +12,10 @@ namespace Performant\CoreWebVitalsMonitor\Tests;
 use DateTimeImmutable;
 use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Cli;
+use Performant\CoreWebVitalsMonitor\Crux\Saved;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Sampling;
+use Performant\CoreWebVitalsMonitor\Tests\Fixtures\CruxLab;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab;
 use WP_UnitTestCase;
 
@@ -358,5 +360,57 @@ class CliTest extends WP_UnitTestCase {
 			$this->assertFalse( get_option( 'perfvitals_measuring', false ), $command[0] );
 		}
 		delete_network_option( null, 'perfvitals_cleaned' );
+	}
+
+	/**
+	 * Run `google refresh` with the CrUX lab answering from a script, and return the exit code.
+	 *
+	 * @param array<int,string> $answers The lab's answers in call order.
+	 */
+	private function google_refresh( array $answers ): int {
+		CruxLab::reset();
+		CruxLab::install();
+		CruxLab::use( $answers );
+		try {
+			$code = $this->run_cli( 'google', array( 'refresh' ) );
+		} finally {
+			CruxLab::uninstall();
+		}
+		$out = implode( "\n", array_merge( \WP_CLI::$lines, \WP_CLI::$errors ) );
+		$this->assertStringNotContainsString( 'FAKEKEY', $out );
+		return $code;
+	}
+
+	public function test_google_refresh_without_a_key_exits_1(): void {
+		delete_option( Saved::KEY );
+		$this->assertSame( 1, $this->google_refresh( array( 'ok-history' ) ) );
+		$this->assertCount( 0, CruxLab::calls() );
+		$this->assertNotSame( array(), \WP_CLI::$errors );
+	}
+
+	public function test_google_refresh_200_then_500_exits_1(): void {
+		Saved::store_key( 'FAKEKEY-perfvitals-0123456789' );
+		$this->assertSame( 1, $this->google_refresh( array( 'ok-history', 'server' ) ) );
+		$this->assertSame( array( 'phone: saved', 'desktop: failed' ), \WP_CLI::$lines );
+		$this->assertStringContainsString( 'Could not reach Google: 500', \WP_CLI::$errors[0] );
+	}
+
+	public function test_google_refresh_200_then_404_exits_0(): void {
+		Saved::store_key( 'FAKEKEY-perfvitals-0123456789' );
+		$this->assertSame( 0, $this->google_refresh( array( 'ok-history', 'not-found' ) ) );
+		$this->assertSame( array( 'phone: saved', 'desktop: none' ), \WP_CLI::$lines );
+		$this->assertSame( array(), \WP_CLI::$errors );
+	}
+
+	public function test_google_refresh_refused_and_busy_exit_1(): void {
+		Saved::store_key( 'FAKEKEY-perfvitals-0123456789' );
+		$this->assertSame( 1, $this->google_refresh( array( 'refused-key' ) ) );
+		$this->assertSame( array( 'phone: failed', 'desktop: failed' ), \WP_CLI::$lines );
+		$this->assertSame( 1, $this->google_refresh( array( 'ok-history', 'quota' ) ) );
+		$this->assertSame( array( 'phone: failed', 'desktop: failed' ), \WP_CLI::$lines );
+	}
+
+	public function test_google_wrong_subcommand_exits_2(): void {
+		$this->assertSame( 2, $this->run_cli( 'google', array( 'fetch' ) ) );
 	}
 }
