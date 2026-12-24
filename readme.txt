@@ -13,6 +13,10 @@ See how fast your pages are for real visitors, by page and template, with every 
 
 Performant Core Web Vitals Monitor is in development and not yet released.
 
+== Third-party code ==
+
+The script that measures visitors bundles Google's web-vitals library, version 6.2.3, licensed Apache-2.0 (https://github.com/GoogleChrome/web-vitals). Its readable source is in assets/src/vitals.js.
+
 == External services ==
 
 This plugin sends nothing to any outside service by itself. The Pages tab shows a "Test in PageSpeed Insights" link for each page. It is an ordinary link that opens in a new tab only when you click it, and the site sends nothing. When you click it, your browser opens Google's PageSpeed Insights (pagespeed.web.dev) and asks it to test that page's address.

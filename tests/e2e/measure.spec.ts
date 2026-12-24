@@ -1,0 +1,134 @@
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import type { Page, Request } from '@playwright/test';
+import { wpCli } from './utils/debug-log';
+import { asVisitor, clearViews, createPost, deletePost, setVisibility, storedViews } from './utils/measure';
+
+// SPEC F1 (the script), Must never 3, 4, 9 and 10. Chromium only; values are asserted in range, never as timings.
+const SLUG = 'performant-core-web-vitals-monitor';
+const KEYS = [ 'k', 't', 's', 'd', 'l', 'i', 'c' ];
+
+test.use( { storageState: { cookies: [], origins: [] } } );
+
+/** POSTs to the collect address, counted from the page's request events. */
+function watchPosts( page: Page ): Request[] {
+	const posts: Request[] = [];
+	page.on( 'request', ( request ) => {
+		if ( request.method() === 'POST' && request.url().includes( 'performant-vitals/v1/collect' ) ) {
+			posts.push( request );
+		}
+	} );
+	return posts;
+}
+
+test.describe( 'measure: the script on a measured page', () => {
+	let postId = 0;
+
+	test.beforeAll( () => {
+		wpCli( 'option update perfvitals_measuring 1' );
+		wpCli( 'option update perfvitals_rate 100' );
+		postId = createPost( 'Measured post' );
+	} );
+
+	test.afterAll( () => {
+		deletePost( postId );
+		clearViews();
+		wpCli( 'option update perfvitals_rate 100' );
+		wpCli( 'option update perfvitals_measuring 0' );
+	} );
+
+	test.beforeEach( () => {
+		clearViews();
+		wpCli( 'option update perfvitals_rate 100' );
+	} );
+
+	test( 'one view, clicked once and hidden, stores one sample', async ( { page } ) => {
+		await asVisitor( page );
+		const posts = watchPosts( page );
+		await page.goto( `/?p=${ postId }` );
+		await page.mouse.click( 20, 20 );
+		await setVisibility( page, 'hidden' );
+		await expect.poll( () => posts.length ).toBe( 1 );
+		const message = JSON.parse( posts[ 0 ].postData() ?? '{}' );
+		if ( 'l' in message ) {
+			expect( message.l ).toBeGreaterThan( 0 );
+		}
+		await expect.poll( () => storedViews( `post:${ postId }` ) ).toBe( 1 );
+	} );
+
+	test( 'the draw: 0.24 measures at a rate of 25, 0.25 does not', async ( { browser } ) => {
+		wpCli( 'option update perfvitals_rate 25' );
+		for ( const [ random, expected ] of [ [ 0.24, 1 ], [ 0.25, 0 ] ] ) {
+			const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+			const page = await context.newPage();
+			await asVisitor( page, random );
+			const posts = watchPosts( page );
+			await page.goto( `/?p=${ postId }` );
+			await page.mouse.click( 20, 20 );
+			await setVisibility( page, 'hidden' );
+			await page.waitForTimeout( 1000 );
+			expect( posts.length, `Math.random ${ random }` ).toBe( expected );
+			await context.close();
+		}
+	} );
+
+	test( 'an automated browser sends nothing', async ( { page } ) => {
+		await asVisitor( page, undefined, true );
+		const posts = watchPosts( page );
+		await page.goto( `/?p=${ postId }` );
+		await page.mouse.click( 20, 20 );
+		await setVisibility( page, 'hidden' );
+		await page.waitForTimeout( 1000 );
+		expect( posts.length ).toBe( 0 );
+	} );
+
+	test( 'hidden, shown and hidden again sends one small message with known keys', async ( { page } ) => {
+		await asVisitor( page );
+		const posts = watchPosts( page );
+		await page.goto( `/?p=${ postId }` );
+		await page.mouse.click( 20, 20 );
+		await setVisibility( page, 'hidden' );
+		await setVisibility( page, 'visible' );
+		await setVisibility( page, 'hidden' );
+		await page.waitForTimeout( 1000 );
+		expect( posts.length ).toBe( 1 );
+		const body = posts[ 0 ].postData() ?? '';
+		expect( Buffer.byteLength( body ) ).toBeLessThanOrEqual( 512 );
+		for ( const key of Object.keys( JSON.parse( body ) ) ) {
+			expect( KEYS ).toContain( key );
+		}
+	} );
+
+	test( 'the script is deferred, no stylesheet of ours loads, nothing else of ours is requested before the hide', async ( { page } ) => {
+		await asVisitor( page );
+		const ours: string[] = [];
+		page.on( 'request', ( request ) => {
+			if ( request.url().includes( SLUG ) || request.url().includes( 'performant-vitals' ) ) {
+				ours.push( request.url() );
+			}
+		} );
+		await page.goto( `/?p=${ postId }` );
+		await page.mouse.click( 20, 20 );
+		await expect( page.locator( 'script#perfvitals-js[defer]' ) ).toHaveCount( 1 );
+		expect( await page.locator( `link[rel="stylesheet"][href*="${ SLUG }"]` ).count() ).toBe( 0 );
+		expect( ours.filter( ( url ) => ! url.includes( 'assets/vitals.js' ) ) ).toEqual( [] );
+	} );
+
+	test( 'the HTML is the inactive plugin\'s plus the config tag and the script tag', async ( { request } ) => {
+		const strip = ( html: string ) =>
+			html
+				.replace( /<script[^>]*id="perfvitals-config"[^>]*>.*?<\/script>\s*/s, '' )
+				.replace( /<script[^>]*id="perfvitals-js"[^>]*><\/script>\s*/, '' );
+		const url = `/?p=${ postId }`;
+		const on = await ( await request.get( url ) ).text();
+		expect( on ).toContain( 'perfvitals-config' );
+		expect( on ).toContain( 'perfvitals-js' );
+		wpCli( `plugin deactivate ${ SLUG }` );
+		try {
+			const off = await ( await request.get( url ) ).text();
+			expect( off ).not.toContain( 'perfvitals' );
+			expect( strip( on ) ).toBe( off );
+		} finally {
+			wpCli( `plugin activate ${ SLUG }` );
+		}
+	} );
+} );
