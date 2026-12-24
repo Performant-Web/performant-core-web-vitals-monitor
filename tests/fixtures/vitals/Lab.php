@@ -45,24 +45,40 @@ final class Lab {
 	/**
 	 * Empty both tables and load the rows given.
 	 *
-	 * @param array<string,mixed> $scenario Keys 'daily' and 'changes', each a list of rows.
+	 * Each list may be an array or a generator (scenario `large`): rows are converted and inserted a batch at a time.
+	 *
+	 * @param array<string,mixed> $scenario Keys 'daily' and 'changes', each an iterable of rows.
 	 */
 	public static function load_rows( array $scenario ): void {
 		global $wpdb;
 		$wpdb->query( 'TRUNCATE TABLE ' . Lifecycle::table( 'daily' ) );
 		$wpdb->query( 'TRUNCATE TABLE ' . Lifecycle::table( 'changes' ) );
 
-		$daily = array();
-		foreach ( (array) ( $scenario['daily'] ?? array() ) as $row ) {
-			$daily[] = self::daily_row( (array) $row );
-		}
-		self::insert( Lifecycle::table( 'daily' ), array_merge( array( 'day', 'page_key', 'template', 'device', 'views' ), Lifecycle::counter_columns() ), $daily );
+		$daily = static function () use ( $scenario ): \Generator {
+			foreach ( self::rows_of( $scenario, 'daily' ) as $row ) {
+				yield self::daily_row( (array) $row );
+			}
+		};
+		self::insert( Lifecycle::table( 'daily' ), array_merge( array( 'day', 'page_key', 'template', 'device', 'views' ), Lifecycle::counter_columns() ), $daily() );
 
-		$changes = array();
-		foreach ( (array) ( $scenario['changes'] ?? array() ) as $row ) {
-			$changes[] = self::change_row( (array) $row );
-		}
-		self::insert( Lifecycle::table( 'changes' ), array_merge( array( 'happened', 'day' ), self::CHANGE_COLUMNS ), $changes );
+		$changes = static function () use ( $scenario ): \Generator {
+			foreach ( self::rows_of( $scenario, 'changes' ) as $row ) {
+				yield self::change_row( (array) $row );
+			}
+		};
+		self::insert( Lifecycle::table( 'changes' ), array_merge( array( 'happened', 'day' ), self::CHANGE_COLUMNS ), $changes() );
+	}
+
+	/**
+	 * One list of a scenario, as an iterable.
+	 *
+	 * @param array<string,mixed> $scenario The scenario.
+	 * @param string              $key      'daily' or 'changes'.
+	 * @return iterable<mixed>
+	 */
+	private static function rows_of( array $scenario, string $key ): iterable {
+		$rows = $scenario[ $key ] ?? array();
+		return is_iterable( $rows ) ? $rows : (array) $rows;
 	}
 
 	/**
@@ -141,31 +157,44 @@ final class Lab {
 	}
 
 	/**
-	 * Multi-row INSERTs of at most BATCH rows.
+	 * Multi-row INSERTs of at most BATCH rows, built as the rows arrive.
 	 *
-	 * @param string                            $table   Table name.
-	 * @param string[]                          $columns Column names.
-	 * @param array<int,array<int,mixed>>       $rows    Values per row.
+	 * @param string                       $table   Table name.
+	 * @param string[]                     $columns Column names.
+	 * @param iterable<array<int,mixed>>   $rows    Values per row.
 	 */
-	private static function insert( string $table, array $columns, array $rows ): void {
+	private static function insert( string $table, array $columns, iterable $rows ): void {
 		global $wpdb;
-		$head = 'INSERT INTO ' . $table . ' (' . implode( ',', $columns ) . ') VALUES ';
-		foreach ( array_chunk( $rows, self::BATCH ) as $chunk ) {
-			$tuples = array();
-			foreach ( $chunk as $values ) {
-				$parts = array();
-				foreach ( $values as $value ) {
-					if ( null === $value ) {
-						$parts[] = 'NULL';
-					} elseif ( is_int( $value ) ) {
-						$parts[] = (string) $value;
-					} else {
-						$parts[] = "'" . esc_sql( (string) $value ) . "'";
-					}
-				}
-				$tuples[] = '(' . implode( ',', $parts ) . ')';
+		$head   = 'INSERT INTO ' . $table . ' (' . implode( ',', $columns ) . ') VALUES ';
+		$tuples = array();
+		foreach ( $rows as $values ) {
+			$tuples[] = self::tuple( $values );
+			if ( count( $tuples ) >= self::BATCH ) {
+				$wpdb->query( $head . implode( ',', $tuples ) );
+				$tuples = array();
 			}
+		}
+		if ( $tuples ) {
 			$wpdb->query( $head . implode( ',', $tuples ) );
 		}
+	}
+
+	/**
+	 * One row's values as SQL.
+	 *
+	 * @param array<int,mixed> $values Values in column order.
+	 */
+	private static function tuple( array $values ): string {
+		$parts = array();
+		foreach ( $values as $value ) {
+			if ( null === $value ) {
+				$parts[] = 'NULL';
+			} elseif ( is_int( $value ) ) {
+				$parts[] = (string) $value;
+			} else {
+				$parts[] = "'" . esc_sql( (string) $value ) . "'";
+			}
+		}
+		return '(' . implode( ',', $parts ) . ')';
 	}
 }
