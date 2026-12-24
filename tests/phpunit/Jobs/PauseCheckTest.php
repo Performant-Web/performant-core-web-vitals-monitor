@@ -20,14 +20,40 @@ use WP_UnitTestCase;
  */
 class PauseCheckTest extends WP_UnitTestCase {
 
+	/**
+	 * The site's "now" for these tests: midday, so no day boundary is near.
+	 */
+	const PINNED_NOW = '2026-06-11 12:00:00';
+
 	public function set_up() {
 		parent::set_up();
+		$this->pin_clock();
 		Lifecycle::install();
 		delete_option( Events::OPTION );
 		update_option( 'perfvitals_measuring', '1' );
 		update_option( 'perfvitals_rate', 100 );
 		update_option( 'perfvitals_paused_day', '' );
 		$this->put_views( Sampling::today(), 0 );
+	}
+
+	public function tear_down() {
+		remove_all_filters( 'wp_date' );
+		parent::tear_down();
+	}
+
+	/**
+	 * Every wp_date() call formats PINNED_NOW, so Sampling::today() is fixed.
+	 * PauseCheck reads the day only through wp_date(), so nothing here reads the real clock.
+	 */
+	private function pin_clock(): void {
+		add_filter(
+			'wp_date',
+			static function ( $date, $format ) {
+				return ( new \DateTimeImmutable( self::PINNED_NOW, wp_timezone() ) )->format( $format );
+			},
+			10,
+			2
+		);
 	}
 
 	private function row( string $day, int $views ): array {
