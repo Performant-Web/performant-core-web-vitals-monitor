@@ -10,7 +10,8 @@ namespace Performant\CoreWebVitalsMonitor\Tests\Admin;
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 
 use Performant\CoreWebVitalsMonitor\Admin\Overview;
-use Performant\CoreWebVitalsMonitor\Admin\Screen;
+use Performant\CoreWebVitalsMonitor\Admin\ChangesTab;
+use Performant\CoreWebVitalsMonitor\Admin\Report;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab;
 use WP_UnitTestCase;
@@ -44,9 +45,9 @@ class LargeScreenTest extends WP_UnitTestCase {
 	 */
 	private function renders(): array {
 		$overview  = array( Overview::class, 'html' );
-		$templates = array( Screen::class, 'templates_html' );
-		$pages     = array( Screen::class, 'pages_html' );
-		$changes   = array( Screen::class, 'changes_html' );
+		$templates = array( Report::class, 'templates_html' );
+		$pages     = array( Report::class, 'pages_html' );
+		$changes   = array( ChangesTab::class, 'html' );
 		return array(
 			'Overview'            => array( $overview, array() ),
 			'Overview, window 7'  => array( $overview, array( 'window' => '7' ) ),

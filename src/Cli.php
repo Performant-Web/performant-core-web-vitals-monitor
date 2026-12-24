@@ -8,7 +8,7 @@
 namespace Performant\CoreWebVitalsMonitor;
 
 use DateTimeImmutable;
-use Performant\CoreWebVitalsMonitor\Admin\Screen;
+use Performant\CoreWebVitalsMonitor\Admin\Names;
 use Performant\CoreWebVitalsMonitor\Changes\Log;
 
 /**
@@ -268,7 +268,7 @@ final class Cli {
 	private function item( array $row ): array {
 		$template = (string) $row['template'];
 		$key      = isset( $row['page_key'] ) ? (string) $row['page_key'] : $template;
-		$url      = isset( $row['page_key'] ) ? Screen::page_name( $key, $template )[1] : '';
+		$url      = isset( $row['page_key'] ) ? Names::page_name( $key, $template )[1] : '';
 		$item     = array(
 			'key'      => $key,
 			'template' => $template,
