@@ -11,6 +11,7 @@ use Performant\CoreWebVitalsMonitor\Core\Diagnostics;
 use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Status;
+use Performant\CoreWebVitalsMonitor\Store;
 use WP_UnitTestCase;
 
 /**
@@ -71,6 +72,13 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Measurement rows: 0', $block );
 		$this->assertStringContainsString( 'Changes recorded: 0', $block );
 		$this->assertStringContainsString( 'Table: Boom', $block );
+		Lifecycle::install();
+	}
+
+	public function test_views_between_without_the_table_is_zero(): void {
+		global $wpdb;
+		$wpdb->query( 'DROP TABLE ' . Lifecycle::table( 'daily' ) ); // phpcs:ignore WordPress.DB
+		$this->assertSame( 0, Store::views_between( '2020-01-01', '2030-01-01' ) );
 		Lifecycle::install();
 	}
 }

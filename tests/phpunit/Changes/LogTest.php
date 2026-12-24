@@ -209,4 +209,19 @@ class LogTest extends WP_UnitTestCase {
 		$wpdb->query( 'DROP TABLE ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
 		$this->assertSame( array(), Log::rows_between( '2020-01-01', '2030-01-01' ) );
 	}
+
+	public function test_count_rows(): void {
+		$this->assertSame( 0, Log::count_rows() );
+		$this->seed( $this->day( 0 ), gmdate( 'Y-m-d H:i:s' ) );
+		$this->seed( $this->day( -1 ), gmdate( 'Y-m-d H:i:s' ) );
+		$this->seed( $this->day( -1 ), gmdate( 'Y-m-d H:i:s', time() - 60 ) );
+		$this->assertSame( 3, Log::count_rows() );
+	}
+
+	public function test_count_rows_without_the_table_is_zero(): void {
+		global $wpdb;
+		$wpdb->query( 'DROP TABLE ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
+		$this->assertSame( 0, Log::count_rows() );
+		Lifecycle::install();
+	}
 }
