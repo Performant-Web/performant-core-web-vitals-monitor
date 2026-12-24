@@ -1,6 +1,7 @@
 <?php
 /**
- * The admin REST routes (SPEC §9): the switch, the Test result, the settings and the change notes.
+ * The admin REST routes (SPEC §9): the switch, the Test result, the settings and the change notes;
+ * the Google routes are registered from here (Crux\Routes).
  *
  * @package Performant\CoreWebVitalsMonitor
  */
@@ -29,7 +30,7 @@ final class Rest {
 	}
 
 	/**
-	 * Register the three routes.
+	 * Register the routes.
 	 */
 	public static function register(): void {
 		$routes = array(
@@ -49,6 +50,7 @@ final class Rest {
 			);
 		}
 		self::register_notes();
+		Crux\Routes::register();
 	}
 
 	/**

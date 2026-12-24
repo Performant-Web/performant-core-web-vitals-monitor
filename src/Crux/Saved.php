@@ -107,6 +107,7 @@ final class Saved {
 			array(
 				'google_status' => null,
 				'google_at'     => null,
+				'google_error'  => null,
 			)
 		);
 	}

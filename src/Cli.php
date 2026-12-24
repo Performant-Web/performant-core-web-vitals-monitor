@@ -10,10 +10,12 @@ namespace Performant\CoreWebVitalsMonitor;
 use DateTimeImmutable;
 use Performant\CoreWebVitalsMonitor\Admin\Names;
 use Performant\CoreWebVitalsMonitor\Changes\Log;
+use Performant\CoreWebVitalsMonitor\Crux\Client;
+use Performant\CoreWebVitalsMonitor\Crux\Routes;
 
 /**
  * Prints the same figures as the screen. A shell user is the owner, so there is no capability check.
- * Exit codes: 0 finished, 1 a table is missing or the network was cleaned, 2 a wrong argument.
+ * Exit codes: 0 finished, 1 a table is missing, the network was cleaned, or a Google call failed, 2 a wrong argument.
  */
 final class Cli {
 
@@ -202,6 +204,42 @@ final class Cli {
 			}
 		}
 		\WP_CLI\Utils\format_items( $format, $items, self::CHANGE_COLUMNS );
+	}
+
+	/**
+	 * Fetch Google's figures for the site again: F7's Refresh, one line per form factor.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <refresh>
+	 * : The action.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp performant-vitals google refresh
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Named arguments.
+	 */
+	public function google( $args = array(), $assoc_args = array() ): void {
+		$this->stop_if_dormant();
+		unset( $assoc_args );
+		if ( array( 'refresh' ) !== $args ) {
+			$this->wrong_argument( 'Use: wp performant-vitals google refresh' );
+		}
+		Lifecycle::ensure_site();
+		$result = Client::refresh();
+		if ( 'no_key' === $result['outcome'] ) {
+			\WP_CLI::error( 'No Google key is saved. Save one on Tools → Core Web Vitals → Google.' );
+		}
+		foreach ( array_keys( Client::FORM_FACTORS ) as $form_factor ) {
+			\WP_CLI::line( $form_factor . ': ' . ( $result[ $form_factor ] ?? 'failed' ) );
+		}
+		// Exit 1 when any call answered other than 200 or 404 (SPEC F8): only those two give saved or none.
+		if ( 'done' !== $result['outcome'] || isset( $result['message'] ) ) {
+			$outcome = 'done' === $result['outcome'] ? 'google_unreachable' : $result['outcome'];
+			\WP_CLI::error( Routes::message( $outcome, $result['message'] ?? '' ) );
+		}
 	}
 
 	/**
