@@ -268,18 +268,23 @@ class ScreenTest extends WP_UnitTestCase {
 	}
 
 	public function test_pages_query_budget() {
-		global $wpdb;
 		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
 		Lab::load( 'pages-1200' );
-		$wpdb->save_queries = true;
-		$wpdb->queries      = array();
+		// Counted through the `query` filter: wpdb keeps `$wpdb->queries` only when SAVEQUERIES is defined.
+		$callers = array();
+		$count   = static function ( $sql ) use ( &$callers ) {
+			$callers[] = (string) wp_debug_backtrace_summary(); // phpcs:ignore WordPress.PHP.DevelopmentFunctions -- The caller tells our queries from WordPress lookups (SPEC §10).
+			return $sql;
+		};
+		add_filter( 'query', $count );
 		Screen::pages_html();
-		$wpdb->save_queries = false;
+		remove_filter( 'query', $count );
 		// Queries of ours: not WordPress's lookups of the posts, terms and users named (SPEC §10).
 		$ours = array_filter(
-			$wpdb->queries,
-			static fn ( array $q ): bool => 1 !== preg_match( '/get_post\b|get_instance|_prime_|get_term|get_userdata|get_user_by/', $q[2] )
+			$callers,
+			static fn ( string $caller ): bool => 1 !== preg_match( '/get_post\b|get_instance|_prime_|get_term|get_userdata|get_user_by/', $caller )
 		);
+		$this->assertNotEmpty( $ours );
 		$this->assertLessThanOrEqual( 10, count( $ours ) );
 	}
 

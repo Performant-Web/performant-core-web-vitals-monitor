@@ -7,7 +7,7 @@
 
 namespace Performant\CoreWebVitalsMonitor\Tests;
 
-// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound, WordPress.Security.EscapeOutput.OutputNotEscaped
+// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound, WordPress.Security.EscapeOutput.OutputNotEscaped
 
 use InvalidArgumentException;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
@@ -77,6 +77,19 @@ class LabTest extends WP_UnitTestCase {
 		$this->assertCount( 1, $daily );
 		$this->assertSame( 'post:2', $daily[0]['page_key'] );
 		$this->assertCount( 0, $this->rows( 'changes' ) );
+	}
+
+	public function test_large_scenario_counts(): void {
+		global $wpdb;
+		Lab::load( 'large' );
+		$daily   = Lifecycle::table( 'daily' );
+		$changes = Lifecycle::table( 'changes' );
+		$this->assertSame( '180000', $wpdb->get_var( "SELECT COUNT(*) FROM {$daily}" ) );
+		$this->assertSame( '90', $wpdb->get_var( "SELECT COUNT(DISTINCT day) FROM {$daily}" ) );
+		$this->assertSame( '20', $wpdb->get_var( "SELECT COUNT(DISTINCT template) FROM {$daily}" ) );
+		$this->assertSame( '2000', $wpdb->get_var( "SELECT COUNT(*) FROM {$changes}" ) );
+		$this->assertSame( '400', $wpdb->get_var( "SELECT COUNT(DISTINCT day) FROM {$changes}" ) );
+		Lab::load_rows( array() );
 	}
 
 	public function test_unknown_scenario_throws(): void {
