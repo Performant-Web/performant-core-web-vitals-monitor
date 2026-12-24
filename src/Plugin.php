@@ -36,6 +36,7 @@ final class Plugin {
 		Rest::init();
 		Admin\Screen::init();
 		Core\Diagnostics::init();
+		add_action( 'admin_init', array( Lifecycle::class, 'privacy_text' ) );
 		Jobs\PauseCheck::register();
 		Jobs\Daily::register();
 		Jobs\Record::register();

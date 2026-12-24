@@ -9,6 +9,7 @@ namespace Performant\CoreWebVitalsMonitor;
 
 use Performant\CoreWebVitalsMonitor\Changes\Recorder;
 use Performant\CoreWebVitalsMonitor\Core\Events;
+use Performant\CoreWebVitalsMonitor\Core\Privacy;
 use Performant\CoreWebVitalsMonitor\Core\Jobs;
 use Performant\CoreWebVitalsMonitor\Jobs\Daily;
 use Performant\CoreWebVitalsMonitor\Jobs\PauseCheck;
@@ -324,6 +325,25 @@ final class Lifecycle {
 		}
 		// An empty array would encode as a list, not an object.
 		update_option( 'perfvitals_state', wp_json_encode( (object) $state ), false );
+	}
+
+	/**
+	 * Suggested privacy-policy text for the Privacy Policy Guide (SPEC §13). Admin requests only. The Google
+	 * paragraph appears only once a key is saved: until then nothing is sent to Google.
+	 */
+	public static function privacy_text(): void {
+		$html = '<p>' . esc_html__( 'This site measures how fast its pages load for visitors, using Performant Core Web Vitals Monitor.', 'performant-core-web-vitals-monitor' )
+			. ' ' . esc_html__( "When measuring is on, a visitor's browser sends the site three loading times for the page it viewed, and whether the device is a phone or a desktop.", 'performant-core-web-vitals-monitor' )
+			. ' ' . esc_html__( 'No cookie is set and nothing that identifies a visitor is stored: the site keeps only daily counts per page.', 'performant-core-web-vitals-monitor' )
+			. ' ' . esc_html__( 'Nothing is sent to anyone else.', 'performant-core-web-vitals-monitor' ) . '</p>';
+
+		if ( '' !== (string) get_option( 'perfvitals_crux_key', '' ) ) {
+			$html .= '<p>' . esc_html__( "This site also asks Google's Chrome UX Report for Google's own speed figures for this site's address and, when the site owner asks, for single pages.", 'performant-core-web-vitals-monitor' )
+				. ' ' . esc_html__( 'Google receives the site\'s or a page\'s address, never anything about its visitors.', 'performant-core-web-vitals-monitor' )
+				. ' ' . esc_html__( "Google's privacy policy: https://policies.google.com/privacy", 'performant-core-web-vitals-monitor' ) . '</p>';
+		}
+
+		Privacy::register( __( 'Performant Core Web Vitals Monitor', 'performant-core-web-vitals-monitor' ), $html );
 	}
 
 	/**

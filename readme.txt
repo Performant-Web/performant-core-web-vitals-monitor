@@ -82,6 +82,7 @@ The daily tidy-up is a scheduled task. Check that scheduled tasks run on this si
 = 0.1.0 =
 * In development.
 * Uninstall also removes the plugin's group from Action Scheduler's tables, with its finished and canceled runs and their log lines; other plugins' runs are untouched.
+* Privacy: Settings → Privacy → Policy Guide gets suggested policy text for the plugin: that it measures loading times anonymously, and, once a Google key is saved, what Google receives.
 * WP-CLI: `wp performant-vitals status`, `wp performant-vitals measuring <on|off>`, `wp performant-vitals list` (pages or templates, table, JSON or CSV) and `wp performant-vitals changes [--days=<n>] [--format=<table|json|csv>]` (the change log, newest day first, with each day's result; `happened` is UTC; 90 days by default, 1 to 400), with exit codes 0, 1 (a table is missing) and 2 (a wrong argument).
 * WP-CLI: `wp performant-vitals cleanup --network` removes the plugin's data from every site of a multisite network; the plugin then stays dormant (every other command exits 1) until it is activated again.
 * Copy diagnostics at the foot of the screen, and the plugin's section in Site Health → Info: settings, counts, jobs and the latest log lines, never the Google key.
