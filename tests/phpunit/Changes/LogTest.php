@@ -87,6 +87,7 @@ class LogTest extends WP_UnitTestCase {
 		$updated = $this->seed( $this->day( 0 ), gmdate( 'Y-m-d H:i:s' ) );
 		$this->assertTrue( Log::delete_note( $note ) );
 		$result = Log::delete_note( $updated );
+		$this->assertWPError( $result );
 		$this->assertSame( 'perfvitals_not_a_note', $result->get_error_code() );
 		$this->assertSame( 404, $result->get_error_data()['status'] );
 		$this->assertNotNull( Log::get( $updated ) );
