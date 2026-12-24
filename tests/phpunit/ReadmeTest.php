@@ -26,6 +26,8 @@ class ReadmeTest extends WP_UnitTestCase {
 			'paused'      => array( 'Measuring is paused until midnight', 'src/Status.php' ),
 			'daily_stale' => array( "The daily tidy-up hasn't run since", 'src/Status.php' ),
 			'not_enough'  => array( 'Not enough visits yet', 'src/Buckets.php' ),
+			'google_gone' => array( 'Google no longer accepts the key.', 'src/Status.php' ),
+			'google_diff' => array( 'Google counts Chrome users over 28 days. This site counts every browser that can report a figure.', 'src/Admin/GoogleTab.php' ),
 		);
 	}
 
@@ -53,5 +55,23 @@ class ReadmeTest extends WP_UnitTestCase {
 		$this->assertNotFalse( $faq, 'readme.txt has no FAQ section.' );
 		$this->assertNotFalse( $log, 'readme.txt has no changelog.' );
 		$this->assertLessThan( $log, $faq );
+	}
+
+	/**
+	 * The External services section names the Chrome UX Report API with its data and links (SPEC §13, issue #106).
+	 */
+	public function test_external_services_names_chrome_ux_report_api(): void {
+		$readme  = (string) file_get_contents( dirname( __DIR__, 2 ) . '/readme.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$start   = strpos( $readme, "== External services ==\n" );
+		$end     = strpos( $readme, "== Frequently Asked Questions ==\n" );
+		$section = substr( $readme, (int) $start, (int) $end - (int) $start );
+		$this->assertNotFalse( $start, 'readme.txt has no External services section.' );
+		$this->assertStringContainsString( 'Service: Google Chrome UX Report API, https://chromeuxreport.googleapis.com', $section );
+		$this->assertStringContainsString( 'chromeuxreport.googleapis.com', $section );
+		$this->assertStringContainsString( '`wp performant-vitals google refresh`', $section );
+		foreach ( array( 'https://policies.google.com/terms', 'https://developers.google.com/terms', 'https://policies.google.com/privacy' ) as $link ) {
+			$this->assertStringContainsString( $link, $section );
+		}
+		$this->assertStringNotContainsString( 'sends nothing to any outside service by itself.', $readme, 'The old sentence is no longer true.' );
 	}
 }

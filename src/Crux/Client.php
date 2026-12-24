@@ -17,7 +17,8 @@ use Performant\CoreWebVitalsMonitor\Lifecycle;
  */
 final class Client {
 
-	const HOST         = 'chromeuxreport.googleapis.com';
+	// The whole address is written out so the readme check finds the host (WPORG.md, External services).
+	const ENDPOINT     = 'https://chromeuxreport.googleapis.com/v1/records:';
 	const METRICS      = array(
 		'lcp' => 'largest_contentful_paint',
 		'inp' => 'interaction_to_next_paint',
@@ -186,7 +187,7 @@ final class Client {
 	 */
 	private static function call( string $key, string $method, array $body ): array {
 		$answer = Http::post(
-			'https://' . self::HOST . '/v1/records:' . $method . '?key=' . rawurlencode( $key ),
+			self::ENDPOINT . $method . '?key=' . rawurlencode( $key ),
 			$body + array( 'metrics' => array_values( self::METRICS ) ),
 			array(
 				'timeout' => 8,

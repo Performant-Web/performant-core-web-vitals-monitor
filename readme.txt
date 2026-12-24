@@ -13,17 +13,23 @@ See how fast your pages are for real visitors, by page and template, with every 
 
 Performant Core Web Vitals Monitor is in development and not yet released.
 
+* Optional: Google's Chrome UX Report figures with your own free key, kept 25 weeks, for phones and desktop.
+
 == Third-party code ==
 
 The script that measures visitors bundles Google's web-vitals library, version 6.2.3, licensed Apache-2.0 (https://github.com/GoogleChrome/web-vitals). Its readable source is in assets/src/vitals.js.
 
 == External services ==
 
-This plugin sends nothing to any outside service by itself. The Pages tab shows a "Test in PageSpeed Insights" link for each page. It is an ordinary link that opens in a new tab only when you click it, and the site sends nothing. When you click it, your browser opens Google's PageSpeed Insights (pagespeed.web.dev) and asks it to test that page's address.
+This plugin sends nothing to an outside service on its own: only when you save a Google key, press Refresh or "Ask Google about this page", or run `wp performant-vitals google refresh` does the site contact Google's Chrome UX Report API (chromeuxreport.googleapis.com). The Pages tab shows a "Test in PageSpeed Insights" link for each page. It is an ordinary link that opens in a new tab only when you click it, and the site sends nothing. When you click it, your browser opens Google's PageSpeed Insights (pagespeed.web.dev) and asks it to test that page's address.
 
 * Service: Google PageSpeed Insights, https://pagespeed.web.dev
 * Data: the page's address, sent by your browser when you click the link.
 * [Google Terms of Service](https://policies.google.com/terms), [Google Privacy Policy](https://policies.google.com/privacy)
+
+* Service: Google Chrome UX Report API, https://chromeuxreport.googleapis.com
+* Data: your API key, this site's address (scheme, host and port) or one public page's address, the device class (`PHONE` or `DESKTOP`) and three metric names. Nothing about visitors. Sent from your server, only on the four actions above.
+* [Google Terms of Service](https://policies.google.com/terms), [Google APIs Terms of Service](https://developers.google.com/terms), [Google Privacy Policy](https://policies.google.com/privacy)
 
 == Frequently Asked Questions ==
 
@@ -57,7 +63,15 @@ Visits without an interaction are not measured, because the measuring script has
 
 = Does it set cookies or store anything about visitors? =
 
-No. It sets no cookie, uses no browser storage and creates no identifier for a visitor. It keeps daily counts per page, per template and per phone or desktop. It sends nothing anywhere but the site itself.
+No. It sets no cookie, uses no browser storage and creates no identifier for a visitor. It keeps daily counts per page, per template and per phone or desktop. It sends nothing about visitors anywhere but the site itself.
+
+= Why does Google show different figures from the plugin? =
+
+Google counts Chrome users over 28 days. This site counts every browser that can report a figure. Google needs enough Chrome users, so a small site may have no Google figures at all. Google's figures cover everything on the site's address (its scheme and host, and port), not only this WordPress site when it lives in a subdirectory.
+
+= Google no longer accepts the key. =
+
+The header shows this in red when Google refused the saved key on its last call. Copy the whole key; switch on the Chrome UX Report API in that Google Cloud project; if the key is restricted, allow this server.
 
 = The daily tidy-up hasn't run since … =
 
@@ -78,4 +92,5 @@ The daily tidy-up is a scheduled task. Check that scheduled tasks run on this si
 * The change log records plugin, theme and WordPress updates, activations, deactivations and theme switches, from activation on, with no request to anything outside the site; changes found by the daily check are marked as found on that date.
 * The Pages tab: the 1,000 most visited pages, 50 a page, with template and rating filters, two orders, each page's name and link, and View page and Test in PageSpeed Insights.
 * The readme's FAQ quotes each status-header message verbatim, with its fix: the measurement address, no visits, the midnight pause, the daily tidy-up; and explains delayed JavaScript and what is stored about visitors.
+* The Google tab: Google's Chrome UX Report figures for the site with your own free key, phones and desktop, 25 weekly periods; Refresh, "Ask Google about this page" on the Pages tab, and `wp performant-vitals google refresh`.
 * The Overview tab: Window and Device filters and one card per metric for the whole site, with the rating, the share of good, average and poor visits and the previous figure.
