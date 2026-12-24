@@ -114,10 +114,16 @@ test.describe( 'measure: the script on a measured page', () => {
 	} );
 
 	test( 'the HTML is the inactive plugin\'s plus the config tag and the script tag', async ( { request } ) => {
+		// Cut our two tags out by position, found by id, so nothing else is touched.
 		const strip = ( html: string ) =>
-			html
-				.replace( /<script[^>]*id="perfvitals-config"[^>]*>.*?<\/script>\s*/s, '' )
-				.replace( /<script[^>]*id="perfvitals-js"[^>]*><\/script>\s*/, '' );
+			[ 'perfvitals-config', 'perfvitals-js' ].reduce( ( rest, id ) => {
+				const start = rest.lastIndexOf( '<script', rest.indexOf( `id="${ id }"` ) );
+				let end = rest.indexOf( '</script>', start ) + '</script>'.length;
+				while ( /\s/.test( rest[ end ] ?? '' ) ) {
+					end++;
+				}
+				return rest.slice( 0, start ) + rest.slice( end );
+			}, html );
 		const url = `/?p=${ postId }`;
 		const on = await ( await request.get( url ) ).text();
 		expect( on ).toContain( 'perfvitals-config' );
