@@ -12,6 +12,7 @@ namespace Performant\CoreWebVitalsMonitor\Tests;
 use InvalidArgumentException;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Sampling;
+use Performant\CoreWebVitalsMonitor\Tests\Fixtures\CruxLab;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab;
 use WP_UnitTestCase;
 
@@ -130,5 +131,84 @@ class LabTest extends WP_UnitTestCase {
 		$response = Lab::post_sample( array( 'l' => 2412 ) );
 		$this->assertSame( 204, $response->get_status() );
 		$this->assertCount( 0, $this->rows( 'daily' ) );
+	}
+
+	public function test_crux_lab_follows_its_script_and_repeats_the_last_answer(): void {
+		CruxLab::reset();
+		CruxLab::install();
+		CruxLab::use( array( 'quota', 'ok-history' ) );
+		$url    = 'https://chromeuxreport.googleapis.com/v1/records:queryHistoryRecord?key=fake';
+		$codes  = array();
+		$bodies = array();
+		for ( $i = 0; $i < 3; $i++ ) {
+			$response = wp_safe_remote_post(
+				$url,
+				array(
+					'headers' => array( 'content-type' => 'application/json' ),
+					'body'    => wp_json_encode( array( 'origin' => 'https://example.org', 'formFactor' => 'PHONE', 'metrics' => array( 'largest_contentful_paint' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+				)
+			);
+			$codes[]  = wp_remote_retrieve_response_code( $response );
+			$bodies[] = json_decode( wp_remote_retrieve_body( $response ), true );
+		}
+		$calls = CruxLab::calls();
+		CruxLab::uninstall();
+
+		$this->assertSame( array( 429, 200, 200 ), $codes );
+		$this->assertSame( 'RESOURCE_EXHAUSTED', $bodies[0]['error']['status'] );
+		$p75s = $bodies[1]['record']['metrics']['cumulative_layout_shift']['percentilesTimeseries']['p75s'];
+		$this->assertCount( 25, $p75s );
+		$this->assertSame( array( null, null, null, null, null ), array_slice( $p75s, 0, 5 ) );
+		$this->assertIsString( $p75s[5] );
+		$this->assertCount( 25, $bodies[1]['record']['collectionPeriods'] );
+		$this->assertCount( 3, $calls );
+		foreach ( $calls as $call ) {
+			$this->assertSame( 'POST', $call['method'] );
+			$this->assertSame( $url, $call['url'] );
+			$this->assertSame( array( 'origin', 'formFactor', 'metrics' ), array_keys( $call['body'] ) );
+		}
+	}
+
+	public function test_crux_lab_named_answers(): void {
+		$origin = CruxLab::answer( 'ok-origin', array( 'origin' => 'https://a.example' ) );
+		$this->assertSame( 200, $origin['code'] );
+		$this->assertSame( 'https://a.example', $origin['body']['record']['key']['origin'] );
+		$this->assertSame( '0.05', $origin['body']['record']['metrics']['cumulative_layout_shift']['percentiles']['p75'] );
+		$this->assertCount( 3, $origin['body']['record']['metrics'] );
+		$this->assertArrayHasKey( 'url', CruxLab::answer( 'ok-url' )['body']['record']['key'] );
+		$this->assertSame( 'NOT_FOUND', CruxLab::answer( 'not-found' )['body']['error']['status'] );
+		$expected = array(
+			'refused-key'  => 400,
+			'api-disabled' => 403,
+			'restricted'   => 403,
+			'quota'        => 429,
+			'server'       => 500,
+		);
+		foreach ( $expected as $name => $code ) {
+			$answer = CruxLab::answer( $name );
+			$this->assertSame( $code, $answer['code'], $name );
+			$this->assertNotEmpty( $answer['body']['error']['message'], $name );
+		}
+		$this->expectException( InvalidArgumentException::class );
+		CruxLab::answer( 'no-such-answer' );
+	}
+
+	public function test_crux_lab_leaves_other_hosts_alone(): void {
+		CruxLab::reset();
+		CruxLab::install();
+		CruxLab::use( array( 'ok-origin' ) );
+		$seen = null;
+		$stop = static function ( $preempt ) use ( &$seen ) {
+			$seen = $preempt;
+			return new \WP_Error( 'stopped', 'stopped' );
+		};
+		add_filter( 'pre_http_request', $stop, 20 );
+		wp_safe_remote_post( 'https://example.org/v1/records:queryRecord', array( 'body' => '{}' ) );
+		remove_filter( 'pre_http_request', $stop, 20 );
+		$calls = CruxLab::calls();
+		CruxLab::uninstall();
+
+		$this->assertFalse( $seen );
+		$this->assertSame( array(), $calls );
 	}
 }

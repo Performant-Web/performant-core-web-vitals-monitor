@@ -52,3 +52,4 @@ require_once ABSPATH . 'wp-admin/includes/plugin.php';
 
 // The vitals lab (SPEC §12).
 require_once dirname( __DIR__ ) . '/fixtures/vitals/Lab.php';
+require_once dirname( __DIR__ ) . '/fixtures/vitals/CruxLab.php';
