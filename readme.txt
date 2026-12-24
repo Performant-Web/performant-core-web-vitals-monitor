@@ -31,6 +31,34 @@ Open Tools → Core Web Vitals, press "Copy diagnostics" at the foot of the scre
 
 On a large multisite network, run `wp performant-vitals cleanup --network` before deleting the plugin. It removes the plugin's data from every site, 100 sites at a time (sites with "Keep data when the plugin is deleted" keep their measurements and change log), and asks first unless you add `--yes`. The plugin then does nothing on any site until you delete it, or deactivate and activate it again to start over.
 
+= Visitors' browsers can't reach the measurement address (…) =
+
+The header says visitors' browsers could not reach the address the plugin measures with, and shows the HTTP status or error in brackets. A security plugin or firewall may be blocking the REST API for logged-out visitors. Allow POST requests to the address the header shows, which ends in /wp-json/performant-vitals/v1/collect. Then press Test on the Core Web Vitals screen.
+
+= No visit has been measured since … =
+
+The header says no visit has been measured for a day or more. Open a public page while logged out and look for `perfvitals-config` in its source. If it isn't there, clear your page cache. Then press Test. Logged-in staff are never measured, so your own visits will not count.
+
+= Measuring is paused until midnight =
+
+This site had more visits today than the plugin measures in a day, so it stops measuring until midnight. The share of visits measured lowers itself the next day. There is nothing to do.
+
+= Not enough visits yet (n of 20) =
+
+A figure is shown only from 20 visits, so that one visit cannot stand for a whole page. Grouping by template on the Templates tab adds up small pages sooner than looking at each page on its own.
+
+= My optimisation plugin delays JavaScript until the visitor interacts =
+
+Visits without an interaction are not measured, because the measuring script has not run yet. Exclude the `vitals.js` script (its handle is `perfvitals-js`) from that delay. With page caching and JavaScript combining (LiteSpeed Cache, for example), the measuring script then works from cached pages. Clear the cache once after you switch measuring on.
+
+= Does it set cookies or store anything about visitors? =
+
+No. It sets no cookie, uses no browser storage and creates no identifier for a visitor. It keeps daily counts per page, per template and per phone or desktop. It sends nothing anywhere but the site itself.
+
+= The daily tidy-up hasn't run since … =
+
+The daily tidy-up is a scheduled task. Check that scheduled tasks run on this site: Tools → Site Health. If the site sets `DISABLE_WP_CRON`, it needs a real cron job to run WordPress's scheduled tasks.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -45,4 +73,5 @@ On a large multisite network, run `wp performant-vitals cleanup --network` befor
 * The change log: notes you add with a date (up to 90 days back) are kept in their own table, and the daily job trims it to 2,000 rows and 400 days.
 * The change log records plugin, theme and WordPress updates, activations, deactivations and theme switches, from activation on, with no request to anything outside the site; changes found by the daily check are marked as found on that date.
 * The Pages tab: the 1,000 most visited pages, 50 a page, with template and rating filters, two orders, each page's name and link, and View page and Test in PageSpeed Insights.
+* The readme's FAQ quotes each status-header message verbatim, with its fix: the measurement address, no visits, the midnight pause, the daily tidy-up; and explains delayed JavaScript and what is stored about visitors.
 * The Overview tab: Window and Device filters and one card per metric for the whole site, with the rating, the share of good, average and poor visits and the previous figure.
