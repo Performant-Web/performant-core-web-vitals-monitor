@@ -77,6 +77,8 @@ class DiagnosticsTest extends WP_UnitTestCase {
 
 	public function test_views_between_without_the_table_is_zero(): void {
 		global $wpdb;
+		// A database error must not be printed; wpdb prints one when show_errors is on.
+		$this->expectOutputString( '' );
 		$wpdb->query( 'DROP TABLE ' . Lifecycle::table( 'daily' ) ); // phpcs:ignore WordPress.DB
 		$this->assertSame( 0, Store::views_between( '2020-01-01', '2030-01-01' ) );
 		Lifecycle::install();
