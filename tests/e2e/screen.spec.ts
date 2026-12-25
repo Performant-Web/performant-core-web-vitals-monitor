@@ -24,8 +24,11 @@ test.describe( 'Screen', () => {
 		collectBlocker( true );
 		try {
 			await admin.visitAdminPage( SCREEN );
+			// Self-check: prove the collect address was actually refused before asserting the failure text.
+			const refused = page.waitForResponse( ( response ) => response.url().includes( 'performant-vitals' ) && response.url().includes( 'collect' ) );
 			await page.getByLabel( 'Measure real visitors' ).check();
 			await page.getByRole( 'button', { name: 'Save' } ).first().click();
+			expect( ( await refused ).status() ).toBe( 403 );
 			await expect( page.getByText( "Visitors' browsers can't reach the measurement address (403)" ) ).toBeVisible();
 			await page.reload();
 			await expect( page.getByLabel( 'Measure real visitors' ) ).toBeChecked();
