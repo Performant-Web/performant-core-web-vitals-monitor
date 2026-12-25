@@ -29,7 +29,7 @@ This plugin sends nothing to an outside service on its own: only when you save a
 
 * Service: Google Chrome UX Report API, https://chromeuxreport.googleapis.com
 * Data: your API key, this site's address (scheme, host and port) or one public page's address, the device class (`PHONE` or `DESKTOP`) and three metric names. Nothing about visitors. Sent from your server, only on the four actions above.
-* [Google Terms of Service](https://policies.google.com/terms), [Google APIs Terms of Service](https://developers.google.com/terms), [Google Privacy Policy](https://policies.google.com/privacy)
+* [Google Terms of Service](https://policies.google.com/terms), [Google APIs Terms of Service](https://developers.google.com/terms), [Google Privacy Policy](https://policies.google.com/privacy), [Chrome UX Report API documentation](https://developer.chrome.com/docs/crux/api)
 
 == Frequently Asked Questions ==
 
