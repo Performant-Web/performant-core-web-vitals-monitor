@@ -58,7 +58,7 @@ class ReadmeTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The External services section names the Chrome UX Report API with its data and links (SPEC §13, issue #106).
+	 * The External services section names the Chrome UX Report API with its data and links (SPEC §13, issues #106 and #115).
 	 */
 	public function test_external_services_names_chrome_ux_report_api(): void {
 		$readme  = (string) file_get_contents( dirname( __DIR__, 2 ) . '/readme.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
@@ -66,12 +66,18 @@ class ReadmeTest extends WP_UnitTestCase {
 		$end     = strpos( $readme, "== Frequently Asked Questions ==\n" );
 		$section = substr( $readme, (int) $start, (int) $end - (int) $start );
 		$this->assertNotFalse( $start, 'readme.txt has no External services section.' );
-		$this->assertStringContainsString( 'Service: Google Chrome UX Report API, https://chromeuxreport.googleapis.com', $section );
 		$this->assertStringContainsString( 'chromeuxreport.googleapis.com', $section );
 		$this->assertStringContainsString( '`wp performant-vitals google refresh`', $section );
-		foreach ( array( 'https://policies.google.com/terms', 'https://developers.google.com/terms', 'https://policies.google.com/privacy' ) as $link ) {
-			$this->assertStringContainsString( $link, $section );
-		}
+		$this->assertStringContainsString(
+			"* Service: Google Chrome UX Report API, https://chromeuxreport.googleapis.com\n",
+			$section,
+			'The Service line names the host the code calls (issue #115).'
+		);
+		$this->assertStringContainsString(
+			'* [Google Terms of Service](https://policies.google.com/terms), [Google APIs Terms of Service](https://developers.google.com/terms), [Google Privacy Policy](https://policies.google.com/privacy), [Chrome UX Report API documentation](https://developer.chrome.com/docs/crux/api)' . "\n",
+			$section,
+			'The links line ends with the API documentation link (issue #115).'
+		);
 		$this->assertStringNotContainsString( 'sends nothing to any outside service by itself.', $readme, 'The old sentence is no longer true.' );
 	}
 }
