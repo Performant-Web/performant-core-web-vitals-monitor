@@ -11,6 +11,7 @@ use Performant\CoreWebVitalsMonitor\Changes\Recorder;
 use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Core\Privacy;
 use Performant\CoreWebVitalsMonitor\Core\Jobs;
+use Performant\CoreWebVitalsMonitor\Crux\Saved;
 use Performant\CoreWebVitalsMonitor\Jobs\Daily;
 use Performant\CoreWebVitalsMonitor\Jobs\PauseCheck;
 
@@ -61,6 +62,7 @@ final class Lifecycle {
 		'perfvitals_state',
 		'perfvitals_versions',
 		'perfvitals_crux_key',
+		'perfvitals_crux_connected',
 		'perfvitals_crux_origin',
 		'perfvitals_crux_pages',
 		'perfvitals_keep_data',
@@ -278,6 +280,7 @@ final class Lifecycle {
 		add_option( 'perfvitals_rate', 100, '', true );
 		add_option( 'perfvitals_paused_day', '', '', true );
 		add_option( 'perfvitals_secret', bin2hex( random_bytes( 16 ) ), '', true );
+		Saved::connected_flag(); // Makes the flag, so that admin screens find it in the autoloaded options.
 
 		if ( false === get_option( 'perfvitals_state', false ) ) {
 			add_option( 'perfvitals_state', '{}', '', false );
@@ -337,7 +340,7 @@ final class Lifecycle {
 			. ' ' . esc_html__( 'No cookie is set and nothing that identifies a visitor is stored: the site keeps only daily counts per page.', 'performant-core-web-vitals-monitor' )
 			. ' ' . esc_html__( 'Nothing is sent to anyone else.', 'performant-core-web-vitals-monitor' ) . '</p>';
 
-		if ( '' !== (string) get_option( 'perfvitals_crux_key', '' ) ) {
+		if ( Saved::connected_flag() ) {
 			$html .= '<p>' . esc_html__( "This site also asks Google's Chrome UX Report for Google's own speed figures for this site's address and, when the site owner asks, for single pages.", 'performant-core-web-vitals-monitor' )
 				. ' ' . esc_html__( 'Google receives the site\'s or a page\'s address, never anything about its visitors.', 'performant-core-web-vitals-monitor' )
 				. ' ' . esc_html__( "Google's privacy policy: https://policies.google.com/privacy", 'performant-core-web-vitals-monitor' ) . '</p>';

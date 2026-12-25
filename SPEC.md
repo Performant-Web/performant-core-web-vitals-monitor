@@ -470,6 +470,7 @@ Indexes: (`day`), (`happened`).
 | Run state: when the plugin was set up on this site (activation, or the first use of §11), when measuring was switched on, the last Test's result, the day the rate rule last ran, whether the last `Daily` run deleted rows under the cap, when `Daily` last finished, the last failed job with its error and time, the F5 notes waiting for `Jobs\Record` (200 at most), Google's last status code or error and its time | option `perfvitals_state` (autoload off, one JSON object) | empty | yes |
 | Versions snapshot | option `perfvitals_versions` (autoload off) | made on activation | yes |
 | Google key (secret) | option `perfvitals_crux_key` (autoload off) | none | yes, always, even with "Keep data" |
+| Whether a key is saved, so that admin screens other than ours read it with no query (the privacy-policy text) | option `perfvitals_crux_connected` (autoload on, `1` or `0`) | made on first read | yes |
 | Google's figures for the site | option `perfvitals_crux_origin` (autoload off) | none | yes |
 | Google's figures for pages, 50 at most | option `perfvitals_crux_pages` (autoload off) | none | yes |
 | Keep data on uninstall | option `perfvitals_keep_data` (autoload off) | off | yes |
