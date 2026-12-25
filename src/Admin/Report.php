@@ -41,7 +41,7 @@ final class Report {
 			return '<p>' . esc_html( self::not_measured_text() ) . ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Go to the Overview', 'performant-core-web-vitals-monitor' ) . '</a></p>';
 		}
 		$out  = $measuring ? '' : '<p>' . esc_html__( 'Measuring is off.', 'performant-core-web-vitals-monitor' ) . '</p>';
-		$out .= '<table class="wp-list-table widefat fixed striped"><thead><tr>';
+		$out .= '<table class="wp-list-table widefat fixed striped perfvitals-stack"><thead><tr>';
 		foreach ( array( 'Template', 'Visits', 'LCP', 'INP', 'CLS' ) as $head ) {
 			$out .= '<th scope="col">' . esc_html( $head ) . '</th>';
 		}
@@ -51,7 +51,7 @@ final class Report {
 			$out .= '<tr><td colspan="5">' . esc_html__( 'Nothing was measured for this period, device and filter.', 'performant-core-web-vitals-monitor' ) . '</td></tr>';
 		}
 		foreach ( $rows as $row ) {
-			$out .= '<tr><td>' . self::template_cell( $row['template'] ) . '</td>' . self::figure_cells( $row ) . '</tr>';
+			$out .= '<tr><td class="column-primary" data-colname="Template">' . self::template_cell( $row['template'] ) . '</td>' . self::figure_cells( $row ) . '</tr>';
 		}
 		return $out . '</tbody></table>';
 	}
@@ -138,7 +138,7 @@ final class Report {
 
 		$out  = $measuring ? '' : '<p>' . esc_html__( 'Measuring is off.', 'performant-core-web-vitals-monitor' ) . '</p>';
 		$out .= self::order_links_html();
-		$out .= '<table class="wp-list-table widefat fixed striped"><thead><tr>';
+		$out .= '<table class="wp-list-table widefat fixed striped perfvitals-stack"><thead><tr>';
 		foreach ( array( 'Page', 'Visits', 'LCP', 'INP', 'CLS' ) as $head ) {
 			$out .= '<th scope="col">' . esc_html( $head ) . '</th>';
 		}
@@ -147,7 +147,7 @@ final class Report {
 			$out .= '<tr><td colspan="5">' . esc_html__( 'Nothing was measured for this period, device and filter.', 'performant-core-web-vitals-monitor' ) . '</td></tr>';
 		}
 		foreach ( $rows as $row ) {
-			$out .= '<tr><td>' . self::page_cell( $row ) . '</td>' . self::figure_cells( $row ) . '</tr>';
+			$out .= '<tr><td class="column-primary" data-colname="Page">' . self::page_cell( $row ) . '</td>' . self::figure_cells( $row ) . '</tr>';
 		}
 		return $out . '</tbody></table>' . self::paging_html( $paged, $pages, $total );
 	}
@@ -284,9 +284,9 @@ final class Report {
 			'better'  => __( 'Improved', 'performant-core-web-vitals-monitor' ),
 			'unknown' => '—',
 		);
-		$out    = '<td>' . esc_html( number_format_i18n( $row['visits'] ) ) . '</td>';
+		$out    = '<td data-colname="Visits">' . esc_html( number_format_i18n( $row['visits'] ) ) . '</td>';
 		foreach ( $row['metrics'] as $metric => $figure ) {
-			$out .= '<td>';
+			$out .= '<td data-colname="' . esc_attr( strtoupper( (string) $metric ) ) . '">';
 			if ( null === $figure['p75'] ) {
 				$out .= esc_html( Buckets::not_enough( $figure['n'] ) );
 			} else {

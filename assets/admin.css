@@ -26,3 +26,4 @@
 .perfvitals-chart .perfvitals-mark{stroke:#50575e;stroke-width:2}
 .perfvitals-google-line{margin-top:4px;color:#50575e}
 .perfvitals-google-steps{list-style:decimal;margin-left:20px}
+@media screen and (max-width:782px){.perfvitals-stack thead{display:none}.perfvitals-stack td{display:block}.perfvitals-stack td[data-colname]::before{content:attr(data-colname);display:block;font-weight:600}}
