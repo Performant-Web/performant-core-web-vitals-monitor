@@ -89,6 +89,9 @@ Plugins that measure real visitors on the site itself, as this one does (all sma
 | *Core Web Vitals RUM:* retention setting | v0.1: 90 days, changeable with a filter | F3 |
 | *Core Web Vitals RUM:* Google Analytics export | not doing (Must never 4) | §6 |
 | *Rayetun:* PageSpeed Insights lab test from the admin | not doing: the link above | §7 |
+| Score history per page (the "later" part of the history row above) | **v0.2:** a chart per page, 90 days, from the daily figures the plugin already keeps | F9 |
+| CSV export (the "later" part of the CSV row above) | **v0.2:** a "Download CSV" button on the Pages and Templates tabs, with the same columns as `wp performant-vitals list` | F10 |
+| A tie-in with consent tools (§7) | **v0.2:** an owner's setting that makes the script wait until the page says the visitor agreed; no consent tool is named or read | F11 |
 
 ## 5. Search keywords
 
@@ -139,6 +142,14 @@ The plugin does the whole job for one site: which pages are slow for real visito
 - **Dashboard widget, posts-list column, admin-bar item:** nothing is added outside the plugin's own screen.
 - **Other sites and custom URL lists:** the plugin measures the site it runs on.
 - **Soft navigations in single-page themes, and AMP pages:** not measured.
+
+**Scope of v0.2** (the second version, written from the lines above that say *later*; Mike, 2026-12-25: v0.2 issues do not wait for the first release). Nothing in v0.1's text changes; each line here is marked **v0.2**.
+
+| Capability | In v0.2 |
+| --- | --- |
+| **v0.2** A chart per page: 90 days of the page's p75 for each metric, with the change days marked | yes (F9) |
+| **v0.2** A "Download CSV" button on the Pages and Templates tabs | yes (F10) |
+| **v0.2** A "Wait for consent" setting, so that the script sends only after the page says the visitor agreed | yes (F11) |
 
 ## 8. User flows and acceptance criteria
 
@@ -426,6 +437,55 @@ WP-CLI:
 - [ ] Given `wp performant-vitals list --by=template --format=csv`, then the output is valid CSV with the 13 columns and one line per template that has a sample in the window.
 - [ ] Given `wp performant-vitals google refresh` with no key, then the exit code is 1; given `--days=5` on `list`, then 2.
 
+### Version 0.2
+
+The three flows below are **v0.2** (SPEC §7). Nothing in F1 to F8 changes. v0.2 is done when every v0.2 box below is ticked and every v0.1 box still is. No v0.2 flow adds a table or a column, makes an outside request, or stores anything about a visitor, so §14's upgrade needs no migration. The new capability checks use the same `manage_options` (filter `perfvitals_capability`). Words are those of §8.
+
+**F9 A chart per page (v0.2).** Code: `Admin\PageChart` (new), `Store` (one new read: a page key's rows for the last 90 days), `Admin\Timeline` (draws the chart, as F6 does), and a row action of `Admin\Report`. Each row of the Pages tab gets a row action **Chart**, shown for every row, deleted and unpublished ones included, since nothing about the page is sent anywhere. It opens the Pages tab with `chart=<page key>&template=<template>` (the template tells `other` rows apart): a page with the page's name as F4 gives it, a link back to the list, the Device filter of F4 (the Window filter does not apply), and one small SVG chart per metric, drawn exactly as F6's Overview timeline is: across, the last 90 days; the line joins, for each day, the page's p75 over the 7 days ending that day, only where that range holds 20 samples of the metric (Must never 7); two lines mark the thresholds; a vertical mark stands on each change day of the site, with the day's changes as its `<title>`. Above the charts: "Changes marked here are the site's, not only this page's." Each chart has `role="img"` and a label with the latest figure (or "no figure") and the number of change days. It loads no script and no stylesheet of its own, and makes no request.
+
+Empty and error states. A page key that does not match F2's pattern, or has no row in the last 90 days: "Nothing was measured for this page in the last 90 days." with the link back, and no chart. A page with rows but where no 7-day range reaches 20 samples of a metric: that metric's chart reads "Not enough visits yet (n of 20)", n being the largest 7-day count in the 90 days, and has no line. A missing table: the status header's red line (F8) and no chart. A subscriber or logged-out visitor: 403, as every screen. The page is read-only: no route, no action, nothing stored.
+
+Out of scope: a custom date range; comparing two pages; a chart per template.
+
+- [ ] Given scenario `page-chart` (page key `post:5`, template `single:post`, device `desktop`, 90 days with 10 LCP samples a day, all in `l3`, and no INP or CLS), then the chart for LCP has 89 points (the first day's 7-day range holds 10 samples, so it has no point) and its label says "1.9 s"; the INP and CLS charts read "Not enough visits yet (0 of 20)".
+- [ ] Given scenario `page-chart` and one change day 30 days ago, then each chart has exactly one change-day mark, and the page loads no script or stylesheet for them.
+- [ ] Given Device is Phones and the scenario's rows are all `desktop`, then every chart reads "Not enough visits yet (0 of 20)" and the empty-state line does not show (the page has rows in the last 90 days).
+- [ ] Given `chart=post:999` with no rows, or `chart=Bad Key`, then the page reads "Nothing was measured for this page in the last 90 days." and has no chart.
+- [ ] Given a page key whose post was deleted, then the chart page opens and its name reads "(deleted) post:5".
+- [ ] Given scenario `page-chart`, then showing the chart page costs 10 queries of ours or fewer (§10).
+- [ ] Given a subscriber, then the chart address answers 403.
+
+**F10 Download CSV (v0.2).** Code: `Admin\Export` (new), reached from the Pages and Templates tabs of `Admin\Report`. A button **Download CSV** sits above each of the two tables. It is a link to `admin-post.php?action=perfvitals_export` with the arguments `by` (`page` or `template`), `days` (7 or 28), `device` (`all`, `phone` or `desktop`) and a nonce; they are the tab's own, taken from the Window and Device filters in force. The handler checks the capability and the nonce, builds the rows through `Stats`, and sends a file at once: `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="core-web-vitals-<by>-<days>d-<site date>.csv"`, and `Cache-Control: no-store`. The file has the header line and the 13 columns of `wp performant-vitals list`, with the same rules for the figures (plain numbers, ratings and flags as slugs, an empty figure under 20 samples); for pages, the same 1,000 rows in the default order, whatever the tab's template filter, rating filter and order. The rows are never more than 1,000 and are built in the one request: no job, no stored file, nothing written. A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, so that a spreadsheet does not read it as a formula.
+
+Empty and error states. The button is shown only when the tab lists at least one row; a hand-made request for a period with none answers with the header line only. A bad argument (`by`, `days` or `device` outside its list): 400 with "That export isn't available." and no file. A missing or wrong nonce: 403, as every action. A subscriber or logged-out visitor: 403. A missing table: the status header's red line (F8), and the request answers 500 with "The plugin's tables could not be created." No part of the Google key, the secret or the change log is in the file.
+
+Out of scope: exporting the change log; a file of every row of the table; scheduled or emailed exports; Google's figures.
+
+- [ ] Given scenario `flag-worse`, when the Templates tab's button is used, then the file has the header and one line; its `lcp_p75` is 3375, `lcp_rating` `needs-improvement`, `lcp_flag` `worse`, and `inp_flag` and `cls_flag` `unknown`.
+- [ ] Given scenario `pages-1200`, then the Pages file has 1,000 lines besides the header, even when the tab is filtered to `single:page`, and its lines equal the output of `wp performant-vitals list --format=csv` for the same days and device.
+- [ ] Given Device is Phones and Window is 7 days, then the file's name carries `7d` and only `phone` rows are counted.
+- [ ] Given a page key `-x` in a `key` cell, then the cell reads `'-x`.
+- [ ] Given `by=widgets`, then the answer is 400 and no file; given no nonce, 403; given a subscriber, 403.
+- [ ] Given scenario `site-20` with measuring off and the tables empty (§4's empty state), then the tabs show no button.
+- [ ] Given a download, then the request makes no outbound request and the file holds no key or secret.
+
+**F11 Wait for consent (v0.2).** Code: `Front\Tag`, `assets/src/vitals.js`, `Admin\Overview`, `Rest` (`POST /settings`). The plugin does not read any consent tool, cookie or setting of another plugin (Must never 3), and names none. Instead the owner chooses, on the Overview under the switch, **Wait for the visitor's consent before sending** (the option `perfvitals_wait_consent`, `0` or `1`, off at first; shown with a short text: "Turn this on if your site asks visitors before measuring them. Your consent tool, or a line of code in your theme, must then set `window.perfvitalsConsent = true` on each page whose visitor agreed. Pages where it is not set send nothing, so the figures here count only visitors who agreed."). The option changes nothing while measuring is off.
+
+When on, `Front\Tag` adds `"w":1` to the config tag (F1 changes only by that key; every other condition is as F1's). In `vitals.js`, step 5 of F1 gains one condition: at the moment of sending, the message is sent only if `window.perfvitalsConsent === true`; otherwise nothing is sent and the script stops for that page view. It is read at that moment, so a consent tool may set it at any time before the page is hidden, and may set it to anything else (or delete it) to withdraw consent. The script adds no listener and no stored state: it reads one property of `window`, writes nothing to the browser, and forgets consent when the page closes, so the consent tool sets it again on every page. With `w` absent the script behaves as in F1. The tag can carry `w` for a while after the option is switched off, on pages kept by a page cache; those pages still wait. The Test of F8 is unaffected: it posts `{"test":1}` from the owner's browser and needs no consent.
+
+Empty and error states. While the option is on and today's and yesterday's rows hold no sample and measuring has been on for 24 hours: a line under the checkbox, "Nothing has been measured since you switched on Wait for consent. Check that your consent tool sets `window.perfvitalsConsent = true`." (the status header of F8 is unchanged, and its own "No visit has been measured" line still applies). `POST /settings` with `wait_consent` outside `0` or `1`: 400 `perfvitals_bad_request`; a subscriber or logged-out visitor: 403.
+
+Out of scope: naming, detecting or reading any consent tool; storing a visitor's choice; measuring part of the data before consent.
+
+- [ ] Given the option is off (the default), then the config tag has no `w`, and a page view sends one message as in F1.
+- [ ] Given the option is on, then the config tag has `"w":1`, is 300 bytes or fewer on the test site, and the page's HTML differs from the option-off page by those six bytes only.
+- [ ] Given `w` is 1 and `window.perfvitalsConsent` is never set, when the page is hidden, then no POST is made; given it is set to `true` before the hide, exactly one POST is made.
+- [ ] Given `window.perfvitalsConsent` is `true` and then set to `false` before the hide, then no POST is made.
+- [ ] Given `w` is 1 and consent is given, then `document.cookie`, `localStorage` and `sessionStorage` are the same before and after, and the message holds only the keys `k`, `t`, `s`, `d`, `l`, `i`, `c`.
+- [ ] Given measuring has been on for 24 hours with the option on and no sample, then the line under the checkbox shows; given a sample stored, then it does not.
+- [ ] Given `POST /settings` with `wait_consent` `2`, then 400; given a subscriber, 403.
+- [ ] Given the option is on and the F8 Test is run, then it still reports "The measurement address answers."
+
 ## 9. Design
 
 - **Components** (26, one job each; CORE excluded): `Front\PageIdentity` (a request to a page key and template), `Front\Tag` (decide, print the config tag, enqueue the script), `Signature` (sign and check a key and template), `Collect\Route` (the public endpoint: read, check, answer), `Buckets` (edges, value to bucket, counts to p75, rating and shares), `Store` (the only class that touches the measurements table: the write, the sums, fold, delete), `Sampling` (the pause rule and the rate rule), `Jobs` (the three job definitions on CORE C5: `PauseCheck`, `Daily`, `Record`), `Stats` (a scope, window and device to figures, flags and the overall rating), `Changes\Recorder` (the hooks' notes, the snapshot, the comparison), `Changes\Log` (the changes table: read, notes, trim), `Compare` (a change day to its result), `Admin\Timeline` (the SVG charts), `Crux\Client` (the two Google calls and their answers), `Crux\Saved` (the key and the two saved results: store, never show, drop the oldest, delete), `Crux\Routes` (the four Google admin routes, registered from `Rest`), `Admin\Screen` (the menu, tab routing, the switch, Keep data and the admin-post handlers), `Admin\Report` (the Templates and Pages tables, F4), `Admin\Names` (a page key or template slug to its name and link), `Admin\ChangesTab` (the Changes tab and its note handlers, F5, F6), `Admin\GoogleTab` (the Google tab, and a Pages row's Google line and action, F7), `Admin\Overview` (the Window and Device filters and the Overview's cards), `Rest` (the admin routes), `Status` (the status header, Site Health info, the diagnostics block's content), `Cli`, `Lifecycle` (activation, migrations, per-site tables, uninstall, the privacy-policy text).
@@ -523,6 +583,18 @@ The plugin's own code uses no transient.
 | `src/Cli.php` | F8 | shell user |
 | `src/Lifecycle.php` | §14 | administrator, network administrator |
 
+**v0.2 additions to this section** (v0.1's text above is unchanged).
+
+- **New components (2), one job each:** `Admin\PageChart` (a page key and device to the three per-page charts and their empty states, F9), `Admin\Export` (the Download CSV handler: arguments, rows, the file, F10). v0.2 also adds to existing components, without changing what they do for v0.1: `Store` gains one read (a page key's daily rows for 90 days); `Admin\Timeline` draws a series it is given, as well as the site's; `Admin\Report` gains the Chart row action and the two buttons; `Front\Tag`, `assets/src/vitals.js`, `Admin\Overview` and `Rest` gain the consent setting (F11). With these, the plugin has 28 components.
+- **Setting:** option `perfvitals_wait_consent` (autoload on, `0` or `1`, off at first; read with a default, so no migration), removed on uninstall.
+- **Routes:** none new. `POST /settings` also takes `wait_consent` (400 `perfvitals_bad_request` for any other value). The CSV and the chart are reached by `admin-post.php` and by a query argument of our screen, not by REST. No new table, column or hook for developers.
+
+| Component (path) | Flows (§8) | Roles |
+| --- | --- | --- |
+| `src/Admin/PageChart.php` | F9 | administrator, subscriber (refused) |
+| `src/Admin/Export.php` | F10 | administrator, subscriber and logged-out (refused) |
+| `src/Front/Tag.php`, `assets/src/vitals.js`, `src/Admin/Overview.php`, `src/Rest.php` | F11 (with F1 and F8) | logged-out visitor (the tag), administrator (the setting), subscriber (refused) |
+
 ## 10. Performance budget
 
 "Queries of ours" are database queries started by a call from this plugin's code outside `src/Core/`, whether through `$wpdb` or through a WordPress function such as `get_option` or `update_option`; the perf mu-plugin counts them by caller. Not counted: CORE's own queries (the job runner's lock and bookkeeping, the event log), and WordPress's lookups of posts, terms and users when the Pages tab shows up to 50 names.
@@ -539,6 +611,15 @@ The plugin's own code uses no transient.
 | Google calls | 3 per owner action at most, 8-second timeout each | a test with the lab |
 | Our screen, any tab, scenario `large` (180,000 measurement rows over 90 days, 2,000 changes; §12) | 10 queries of ours or fewer; under 500 ms server time (nightly) | product fixture `tests/fixtures/vitals`, which seeds both tables directly |
 | Autoloaded options | the five autoloaded values together under 100 bytes, counted as value lengths | autoload test (STANDARDS §4.3) |
+
+**v0.2 budget lines** (v0.1's table above is unchanged; the "five autoloaded values" line becomes six, the new one being one character):
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| The tag with `w` (F11) | one config tag of 300 bytes or less; `vitals.js` still 4,096 bytes or less gzipped, with the consent check in it; the collect request and the page load are otherwise as above | the build's size check; the perf job with the option on |
+| The chart for one page (F9) | 10 queries of ours or fewer; under 500 ms server time (nightly); the rows read are at most 90 days of one page key, both devices | scenario `large`, one of its page keys |
+| Download CSV (F10) | 10 queries of ours or fewer; at most 1,000 rows, built and sent in the one request; under 500 ms server time (nightly); nothing written | scenario `large` |
+| Autoloaded options with v0.2 | the six autoloaded values together under 100 bytes | the autoload test |
 
 ## 11. Compatibility
 
@@ -579,6 +660,16 @@ The plugin's own code uses no transient.
 
 Edge cases to test, each with its expected result: a site in a subdirectory (the collect address includes the path; the Google origin does not); an `http` home URL (measured and sent to Google as `http`); plain permalinks (a sample is stored); a tag cached before measuring was switched off (204, nothing stored); a tag cached before the plugin was deactivated (WordPress's own 404 for the route, nothing stored); a sample arriving one second before and one second after site-time midnight (two rows, two days); a post deleted after it was measured ("(deleted) post:77"); a post type no longer registered (the template shows as its slug); CLS of exactly 0 (`c0`); a message with an extra key (stored, the key ignored); a body that is valid JSON but an array (dropped); a persistent object cache (the same results); the job runner on Action Scheduler and on plain WP-Cron (the same results); `DISABLE_WP_CRON` (the pause and the rate take effect at the next cron run, and nothing else changes).
 
+**v0.2 tests** (additions to the table above; fixture scenarios added to the vitals lab: `page-chart`, one page key on one device with 90 days of 10 LCP samples a day in `l3`, as F9 says).
+
+| Pain # / flow # | Test (type, file) | Passes when |
+| --- | --- | --- |
+| F9 | PHPUnit `Admin/PageChartTest`, `StoreTest`; Playwright `page-chart.spec` | every box of F9: 89 points, the two empty states, the change-day mark, the deleted name, 403 for a subscriber; no script or stylesheet loaded for the charts; the query count of §10 |
+| F10 | PHPUnit `Admin/ExportTest`; Playwright `export.spec` | every box of F10: the 13 columns and the values, the 1,000-row cap, the equality with `list --format=csv`, the apostrophe rule, 400 and 403, no button on the empty tabs; the download makes no outbound request |
+| F11, Must never 3 | PHPUnit `Front/TagTest`, `RestTest`; Playwright `consent.spec`, `no-identifiers.spec` | the tag with and without `w`; no POST without the property, one with it, none after it is withdrawn; storage and cookies unchanged; the message has only the seven keys; the Test still answers |
+| Must never 2 | PHPUnit `StringsTest` | the F6 pattern matches none of the v0.2 strings |
+| Must never 5 | outbound-request logger | none of F9, F10 or F11 makes an outbound request |
+
 ## 13. Privacy, security and outside connections
 
 - **Requests made by visitors' browsers,** only while measuring is on: one POST per measured page view to the site's own collect address. It holds the page key, the template, the signature, `p` or `d`, and up to three numbers. As with any request to the site, the web server sees the browser's IP address and user agent; the plugin does not read or store them (Must never 3). No browser contacts any other host.
@@ -591,6 +682,8 @@ Edge cases to test, each with its expected result: a site in a subdirectory (the
   - The Google key is a secret (STANDARDS §3.6): autoload off, write-only in the UI and REST, no part of it shown anywhere, deleted on Disconnect and always on uninstall. Google's host is a constant, so nothing can point the plugin at another server.
   - The config tag is JSON escaped for HTML; page keys and templates come from WordPress's own identifiers and are checked against `^[a-z0-9_:-]{1,40}$` before they are stored or shown.
 
+**v0.2 (F9 to F11):** no new outside connection, no new personal data, no new route that writes without a login. The CSV holds only what the screen shows and is sent only to a signed-in administrator with a nonce; the consent setting makes the plugin send less, never more, and the plugin reads no cookie or consent record (the consent tool sets one property in the visitor's own browser). The privacy-policy text of `Lifecycle` gains one sentence when the option is on: that measuring waits for the visitor's agreement.
+
 ## 14. Install, upgrade, deactivate, uninstall
 
 - **Activate:** creates and verifies both tables and sets `perfvitals_db_version` (failure shows on our screen, never a fatal); makes the secret and takes the versions snapshot, each only when none is stored, and records the set-up time the same way; schedules `Jobs\Daily`. Measuring stays off on a first activation and keeps its setting on a later one. Makes no request and shows no notice.
@@ -598,6 +691,8 @@ Edge cases to test, each with its expected result: a site in a subdirectory (the
 - **Deactivate:** removes every job's schedule, a waiting `Jobs\Record` included; its notes stay and are used by the next comparison. Keeps the tables, the options, the switch and the key. No tag is printed, and the collect route does not exist while the plugin is off. On reactivation `Jobs\Daily` is scheduled again, `PauseCheck` too if measuring was on, and the first sweep records what changed meanwhile as `found`.
 - **Uninstall:** drops both tables, the event log, every option and the scheduled jobs. With "Keep data" ticked, the two tables and the event log stay; the Google key and the secret are deleted regardless.
 - **Multisite:** as §11. Uninstall walks the network's sites 100 at a time in the request WordPress gives it. For a network too large to finish that way, the readme says to run `wp performant-vitals cleanup --network` first: it does for each site what uninstall does (honouring that site's "Keep data"), then sets the network option `perfvitals_cleaned`. While that option is set the plugin is dormant on every site: no table is created, the F5 hooks record nothing, no job runs, every WP-CLI command but `cleanup` stops with exit code 1 and the line below, and the screen shows only "The plugin's data was removed from this network. Delete the plugin, or deactivate and activate it again to start over." Front-end pages need no check of the option: `cleanup` removed each site's switch, so measuring is off and no tag is printed. Uninstall skips the walk and deletes the option; activating the plugin again clears it.
+
+**v0.2:** no schema change, so `perfvitals_db_version` stays as it is and no migration runs. The new option is read with a default and removed on uninstall (§9). Deactivation and uninstall are unchanged.
 
 ## 15. Open questions
 
@@ -608,6 +703,9 @@ Edge cases to test, each with its expected result: a site in a subdirectory (the
 5. **The exact names of Google Cloud's screens** for the key instructions. *Checked against the console when the F7 instructions are written.*
 6. **The address format of a PageSpeed Insights report for a URL.** *Checked by hand when the Pages row action is built; without a working format the action is left out.*
 7. **The guide addresses for "Learn more" links.** Until a guide exists, no link is shown.
+8. **v0.2: does the consent check fit in `vitals.js`?** F11 adds one property read to the script, a few dozen bytes. *The developer of F11 records the gzipped size against the 4,096-byte budget, as open question 1 asks of F1, and reports on the issue if it is over.*
+9. **v0.2: what a consent tool needs from the owner.** F11 gives one property, `window.perfvitalsConsent`, and names no consent tool; the readme's FAQ is to show the one-line snippet. Which tools can set a property on each page, and how, is not known from anything in this document. *Answered by the readme author from the tools' own documentation; until then the screen shows only the property.*
+10. **v0.2: which pages the Chart row action suits.** A page needs 20 samples of a metric in 7 days to draw a point, which small sites' pages may rarely reach. *Looked at with the first users' sites; until then the chart says "Not enough visits yet (n of 20)".*
 
 ## 16. Sources
 
