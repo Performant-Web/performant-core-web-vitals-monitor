@@ -51,7 +51,7 @@ final class Report {
 			$out .= '<tr><td colspan="5">' . esc_html__( 'Nothing was measured for this period, device and filter.', 'performant-core-web-vitals-monitor' ) . '</td></tr>';
 		}
 		foreach ( $rows as $row ) {
-			$out .= '<tr><td class="column-primary" data-colname="Template">' . self::template_cell( $row['template'] ) . '</td>' . self::figure_cells( $row ) . '</tr>';
+			$out .= '<tr><td data-colname="Template">' . self::template_cell( $row['template'] ) . '</td>' . self::figure_cells( $row ) . '</tr>';
 		}
 		return $out . '</tbody></table>';
 	}
@@ -147,7 +147,7 @@ final class Report {
 			$out .= '<tr><td colspan="5">' . esc_html__( 'Nothing was measured for this period, device and filter.', 'performant-core-web-vitals-monitor' ) . '</td></tr>';
 		}
 		foreach ( $rows as $row ) {
-			$out .= '<tr><td class="column-primary" data-colname="Page">' . self::page_cell( $row ) . '</td>' . self::figure_cells( $row ) . '</tr>';
+			$out .= '<tr><td data-colname="Page">' . self::page_cell( $row ) . '</td>' . self::figure_cells( $row ) . '</tr>';
 		}
 		return $out . '</tbody></table>' . self::paging_html( $paged, $pages, $total );
 	}

@@ -160,7 +160,7 @@ final class GoogleTab {
 		}
 		$out .= '</tr></thead><tbody>';
 		foreach ( array_reverse( $ends, true ) as $i => $end ) {
-			$out .= '<tr><td class="column-primary" data-colname="' . esc_attr( $heads[0] ) . '">' . esc_html( self::date( (string) $end ) ) . '</td>';
+			$out .= '<tr><td data-colname="' . esc_attr( $heads[0] ) . '">' . esc_html( self::date( (string) $end ) ) . '</td>';
 			foreach ( array_keys( self::METRICS ) as $metric ) {
 				$value = self::value( $figures, $metric, $i );
 				$out  .= '<td data-colname="' . esc_attr( strtoupper( (string) $metric ) ) . '" class="perfvitals-rating-' . esc_attr( Buckets::rate_value( $metric, $value ) ) . '">' . esc_html( Buckets::format_value( $metric, $value ) ) . '</td>';
