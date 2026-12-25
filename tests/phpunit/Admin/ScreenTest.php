@@ -219,7 +219,7 @@ class ScreenTest extends WP_UnitTestCase {
 	}
 
 	private function rows_in( string $html ): int {
-		return substr_count( $html, '<tr><td>' );
+		return substr_count( $html, '<tr><td' );
 	}
 
 	public function test_pages_paging_and_filters() {

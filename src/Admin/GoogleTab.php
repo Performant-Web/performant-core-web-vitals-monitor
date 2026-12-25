@@ -153,18 +153,19 @@ final class GoogleTab {
 			$out   .= '<div class="perfvitals-card"><h3>' . esc_html( $name ) . '</h3><p class="perfvitals-figure perfvitals-rating-' . esc_attr( $rating ) . '">' . esc_html( Buckets::format_value( $metric, $value ) ) . '</p>'
 				. self::shares_html( $figures['shares'][ $metric ] ?? null ) . '</div>';
 		}
-		$out .= '</div><table class="wp-list-table widefat fixed striped perfvitals-google-periods"><thead><tr>';
-		foreach ( array( __( 'Period end', 'performant-core-web-vitals-monitor' ), 'LCP', 'INP', 'CLS', __( 'Changes in its last 7 days', 'performant-core-web-vitals-monitor' ) ) as $head ) {
+		$out  .= '</div><table class="wp-list-table widefat fixed striped perfvitals-stack perfvitals-google-periods"><thead><tr>';
+		$heads = array( __( 'Period end', 'performant-core-web-vitals-monitor' ), 'LCP', 'INP', 'CLS', __( 'Changes in its last 7 days', 'performant-core-web-vitals-monitor' ) );
+		foreach ( $heads as $head ) {
 			$out .= '<th scope="col">' . esc_html( $head ) . '</th>';
 		}
 		$out .= '</tr></thead><tbody>';
 		foreach ( array_reverse( $ends, true ) as $i => $end ) {
-			$out .= '<tr><td>' . esc_html( self::date( (string) $end ) ) . '</td>';
+			$out .= '<tr><td data-colname="' . esc_attr( $heads[0] ) . '">' . esc_html( self::date( (string) $end ) ) . '</td>';
 			foreach ( array_keys( self::METRICS ) as $metric ) {
 				$value = self::value( $figures, $metric, $i );
-				$out  .= '<td class="perfvitals-rating-' . esc_attr( Buckets::rate_value( $metric, $value ) ) . '">' . esc_html( Buckets::format_value( $metric, $value ) ) . '</td>';
+				$out  .= '<td data-colname="' . esc_attr( strtoupper( (string) $metric ) ) . '" class="perfvitals-rating-' . esc_attr( Buckets::rate_value( $metric, $value ) ) . '">' . esc_html( Buckets::format_value( $metric, $value ) ) . '</td>';
 			}
-			$out .= '<td>' . esc_html( implode( ', ', array_map( array( self::class, 'date' ), self::days_before( $days, (string) $end ) ) ) ) . '</td></tr>';
+			$out .= '<td data-colname="' . esc_attr( $heads[4] ) . '">' . esc_html( implode( ', ', array_map( array( self::class, 'date' ), self::days_before( $days, (string) $end ) ) ) ) . '</td></tr>';
 		}
 		return $out . '</tbody></table>';
 	}

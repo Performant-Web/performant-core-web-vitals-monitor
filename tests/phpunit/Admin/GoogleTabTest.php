@@ -156,7 +156,7 @@ class GoogleTabTest extends WP_UnitTestCase {
 		);
 		$html = GoogleTab::html();
 		$date = wp_date( (string) get_option( 'date_format' ), strtotime( '2026-12-15 12:00:00 UTC' ), new \DateTimeZone( 'UTC' ) );
-		preg_match_all( '#<tr><td>([^<]*)</td>.*?</tr>#', $html, $rows );
+		preg_match_all( '#<tr><td[^>]*>([^<]*)</td>.*?</tr>#', $html, $rows );
 		$this->assertCount( 3, $rows[0] );
 		$this->assertStringContainsString( $date, $rows[0][0] ); // 12-20: 12-14 to 12-20.
 		$this->assertStringNotContainsString( $date, $rows[0][1] ); // 12-13.

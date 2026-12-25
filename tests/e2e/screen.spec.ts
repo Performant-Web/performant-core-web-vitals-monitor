@@ -64,4 +64,16 @@ test.describe( 'Screen', () => {
 		await page.getByRole( 'button', { name: 'Filter' } ).click();
 		await expect( page.getByText( 'Page 1 of 4' ) ).toBeVisible();
 	} );
+	test( 'at 390 px each stacked cell in the tables shows its metric label', async ( { admin, page } ) => {
+		testsCli( 'wp eval-file wp-content/plugins/performant-core-web-vitals-monitor/tests/fixtures/vitals/load.php order' );
+		await page.setViewportSize( { width: 390, height: 800 } );
+		for ( const tab of [ 'templates', 'pages' ] ) {
+			await admin.visitAdminPage( SCREEN + '&tab=' + tab );
+			const cell = page.locator( 'table.wp-list-table tbody tr' ).first().locator( 'td[data-colname="LCP"]' );
+			await expect( cell ).toBeVisible();
+			const label = await cell.evaluate( ( el ) => getComputedStyle( el, '::before' ).content );
+			expect( label ).toContain( 'LCP' );
+			await expect( page.locator( 'table.wp-list-table thead' ) ).toBeHidden();
+		}
+	} );
 } );
