@@ -4,6 +4,11 @@ import { collectBlocker, testsCli } from './utils/debug-log';
 const SCREEN = 'tools.php?page=performant-core-web-vitals-monitor';
 const SLUG = 'performant-core-web-vitals-monitor';
 
+/** Measuring on or off through the plugin's own switch, which also clears the stored Test result. */
+function setMeasuring( on: boolean ): void {
+	testsCli( `wp eval '\\Performant\\CoreWebVitalsMonitor\\Rest::set_measuring( ${ on ? 'true' : 'false' } );'` );
+}
+
 test.describe( 'Screen', () => {
 	test.beforeEach( async ( { requestUtils } ) => {
 		await requestUtils.activatePlugin( SLUG ).catch( () => {} );
@@ -22,6 +27,8 @@ test.describe( 'Screen', () => {
 
 	test( 'a blocked collect address is reported and measuring stays on', async ( { admin, page } ) => {
 		collectBlocker( true );
+		// Start clean: a stored failed test from an earlier run would make PHP render the same sentence on reload.
+		setMeasuring( false );
 		try {
 			await admin.visitAdminPage( SCREEN );
 			// Self-check: prove the collect address was actually refused before asserting the failure text.
@@ -29,11 +36,13 @@ test.describe( 'Screen', () => {
 			await page.getByLabel( 'Measure real visitors' ).check();
 			await page.getByRole( 'button', { name: 'Save' } ).first().click();
 			expect( ( await refused ).status() ).toBe( 403 );
-			await expect( page.getByText( "Visitors' browsers can't reach the measurement address (403)" ) ).toBeVisible();
+			// Only the paragraph assets/admin.js fills, so the PHP-rendered status line cannot satisfy this.
+			await expect( page.locator( '#perfvitals-test-result' ) ).toContainText( "Visitors' browsers can't reach the measurement address (403)" );
 			await page.reload();
 			await expect( page.getByLabel( 'Measure real visitors' ) ).toBeChecked();
 		} finally {
 			collectBlocker( false );
+			setMeasuring( false );
 		}
 	} );
 	test( 'the Overview shows the site cards and the Device filter is kept', async ( { admin, page } ) => {
