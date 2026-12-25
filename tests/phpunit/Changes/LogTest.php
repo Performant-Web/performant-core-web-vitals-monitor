@@ -220,6 +220,8 @@ class LogTest extends WP_UnitTestCase {
 
 	public function test_count_rows_without_the_table_is_zero(): void {
 		global $wpdb;
+		// A database error must not be printed; wpdb prints one when show_errors is on.
+		$this->expectOutputString( '' );
 		$wpdb->query( 'DROP TABLE ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
 		$this->assertSame( 0, Log::count_rows() );
 		Lifecycle::install();
