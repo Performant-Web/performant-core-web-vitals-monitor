@@ -1,6 +1,6 @@
 <?php
 /**
- * Google's figures, saved (SPEC F7): the key and the two results, in three options, autoload off.
+ * Google's figures, saved (SPEC F7): the key and the two results, in three options, autoload off, and a flag option that says whether a key is saved.
  *
  * @package Performant\CoreWebVitalsMonitor
  */
@@ -16,6 +16,7 @@ use Performant\CoreWebVitalsMonitor\Lifecycle;
 final class Saved {
 
 	const KEY       = 'perfvitals_crux_key';
+	const FLAG      = 'perfvitals_crux_connected';
 	const ORIGIN    = 'perfvitals_crux_origin';
 	const PAGES     = 'perfvitals_crux_pages';
 	const MAX_PAGES = 50;
@@ -25,6 +26,20 @@ final class Saved {
 	 */
 	public static function connected(): bool {
 		return '' !== self::key();
+	}
+
+	/**
+	 * Whether a key is saved, read from a one-character option that is autoloaded, so an admin screen that
+	 * is not ours pays no query for it (SPEC §10). The key option itself is not autoloaded. A site that has no
+	 * flag yet (set up before it existed) gets it from the key, once.
+	 */
+	public static function connected_flag(): bool {
+		$flag = get_option( self::FLAG, null );
+		if ( null === $flag ) {
+			$flag = self::connected() ? '1' : '0';
+			add_option( self::FLAG, $flag, '', true );
+		}
+		return '1' === $flag;
 	}
 
 	/**
@@ -44,6 +59,7 @@ final class Saved {
 	 */
 	public static function store_key( string $key ): void {
 		update_option( self::KEY, $key, false );
+		update_option( self::FLAG, '1', true );
 	}
 
 	/**
@@ -101,6 +117,7 @@ final class Saved {
 	 */
 	public static function disconnect(): void {
 		delete_option( self::KEY );
+		update_option( self::FLAG, '0', true );
 		delete_option( self::ORIGIN );
 		delete_option( self::PAGES );
 		Lifecycle::update_state(

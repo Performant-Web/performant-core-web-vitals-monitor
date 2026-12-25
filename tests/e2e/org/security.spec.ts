@@ -21,6 +21,9 @@ const REST: string[] = [
 	`${ NS }/settings`,
 	`${ NS }/changes/note`,
 	`${ NS }/changes/note/(?P<id>\\d+)`,
+	`${ NS }/google/key`,
+	`${ NS }/google/refresh`,
+	`${ NS }/google/page`,
 ];
 const AJAX: string[] = [];
 const ADMIN_POST: string[] = [ 'perfvitals_measuring', 'perfvitals_settings', 'perfvitals_note', 'perfvitals_note_delete' ];
@@ -31,6 +34,10 @@ const ADMIN_ROUTES: [ string, string ][] = [
 	[ 'POST', `${ NS }/settings` ],
 	[ 'POST', `${ NS }/changes/note` ],
 	[ 'DELETE', `${ NS }/changes/note/1` ],
+	[ 'POST', `${ NS }/google/key` ],
+	[ 'DELETE', `${ NS }/google/key` ],
+	[ 'POST', `${ NS }/google/refresh` ],
+	[ 'POST', `${ NS }/google/page` ],
 ];
 const NOT_ALLOWED = 'Sorry, you are not allowed to do that.';
 

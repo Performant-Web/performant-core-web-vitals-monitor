@@ -7,6 +7,7 @@
 
 namespace Performant\CoreWebVitalsMonitor\Tests\Core;
 
+use Performant\CoreWebVitalsMonitor\Crux\Saved;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use ReflectionProperty;
 use WP_UnitTestCase;
@@ -22,13 +23,13 @@ class PrivacyTest extends WP_UnitTestCase {
 		parent::set_up();
 		require_once ABSPATH . 'wp-admin/includes/class-wp-privacy-policy-content.php';
 		Lifecycle::install();
-		delete_option( 'perfvitals_crux_key' );
+		Saved::disconnect();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		set_current_screen( 'dashboard' );
 	}
 
 	public function tear_down() {
-		delete_option( 'perfvitals_crux_key' );
+		Saved::disconnect();
 		parent::tear_down();
 	}
 
@@ -73,7 +74,7 @@ class PrivacyTest extends WP_UnitTestCase {
 	}
 
 	public function test_with_a_key_names_google_and_what_it_receives(): void {
-		update_option( 'perfvitals_crux_key', 'AIzaSyDUMMYKEYDUMMYKEYDUMMYKEYDUMMYKEY12' );
+		Saved::store_key( 'AIzaSyDUMMYKEYDUMMYKEYDUMMYKEYDUMMYKEY12' );
 		$text = implode( ' ', $this->plugin_entries() );
 		$this->assertStringContainsString( 'Chrome UX Report', $text );
 		$this->assertStringContainsString( 'never anything about its visitors', $text );
@@ -81,8 +82,39 @@ class PrivacyTest extends WP_UnitTestCase {
 	}
 
 	public function test_text_names_no_cause(): void {
-		update_option( 'perfvitals_crux_key', 'AIzaSyDUMMYKEYDUMMYKEYDUMMYKEYDUMMYKEY12' );
+		Saved::store_key( 'AIzaSyDUMMYKEYDUMMYKEYDUMMYKEYDUMMYKEY12' );
 		$this->assertSame( 0, preg_match( '/caused|because of|culprit|blame|responsible|slowed by/i', implode( ' ', $this->plugin_entries() ) ) );
+	}
+
+	/**
+	 * SPEC §10: an admin screen other than ours adds no query. The key option is not autoloaded, so the text
+	 * asks the autoloaded flag instead, with a key saved or not.
+	 */
+	public function test_text_costs_no_query_with_or_without_a_key(): void {
+		global $wpdb;
+		foreach ( array( false, true ) as $connected ) {
+			if ( $connected ) {
+				Saved::store_key( 'AIzaSyDUMMYKEYDUMMYKEYDUMMYKEYDUMMYKEY12' );
+			}
+			wp_cache_flush(); // A new request: only the autoloaded options are cached.
+			wp_load_alloptions( true );
+			$before = $wpdb->num_queries;
+			$this->plugin_entries();
+			$this->assertSame( 0, $wpdb->num_queries - $before, $connected ? 'with a key' : 'without a key' );
+		}
+	}
+
+	public function test_a_site_without_the_flag_gets_it_from_the_key(): void {
+		update_option( 'perfvitals_crux_key', 'AIzaSyDUMMYKEYDUMMYKEYDUMMYKEYDUMMYKEY12', false );
+		delete_option( 'perfvitals_crux_connected' );
+		$this->assertStringContainsString( 'Chrome UX Report', implode( ' ', $this->plugin_entries() ) );
+		$this->assertSame( '1', get_option( 'perfvitals_crux_connected' ) );
+	}
+
+	public function test_disconnect_takes_the_paragraph_away(): void {
+		Saved::store_key( 'AIzaSyDUMMYKEYDUMMYKEYDUMMYKEYDUMMYKEY12' );
+		Saved::disconnect();
+		$this->assertStringNotContainsString( 'Chrome UX Report', implode( ' ', $this->plugin_entries() ) );
 	}
 
 	public function test_hooked_to_admin_init(): void {
