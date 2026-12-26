@@ -66,6 +66,7 @@ final class Lifecycle {
 		'perfvitals_crux_origin',
 		'perfvitals_crux_pages',
 		'perfvitals_keep_data',
+		'perfvitals_wait_consent',
 		'perfvitals_jobs',
 	);
 
@@ -280,6 +281,7 @@ final class Lifecycle {
 		add_option( 'perfvitals_rate', 100, '', true );
 		add_option( 'perfvitals_paused_day', '', '', true );
 		add_option( 'perfvitals_secret', bin2hex( random_bytes( 16 ) ), '', true );
+		add_option( 'perfvitals_wait_consent', '0', '', true );
 		Saved::connected_flag(); // Makes the flag, so that admin screens find it in the autoloaded options.
 
 		if ( false === get_option( 'perfvitals_state', false ) ) {
@@ -344,6 +346,10 @@ final class Lifecycle {
 			$html .= '<p>' . esc_html__( "This site also asks Google's Chrome UX Report for Google's own speed figures for this site's address and, when the site owner asks, for single pages.", 'performant-core-web-vitals-monitor' )
 				. ' ' . esc_html__( 'Google receives the site\'s or a page\'s address, never anything about its visitors.', 'performant-core-web-vitals-monitor' )
 				. ' ' . esc_html__( "Google's privacy policy: https://policies.google.com/privacy", 'performant-core-web-vitals-monitor' ) . '</p>';
+		}
+
+		if ( '1' === (string) get_option( 'perfvitals_wait_consent', '0' ) ) {
+			$html .= '<p>' . esc_html__( 'Loading times are sent only from pages where the visitor has agreed to be measured.', 'performant-core-web-vitals-monitor' ) . '</p>';
 		}
 
 		Privacy::register( __( 'Performant Core Web Vitals Monitor', 'performant-core-web-vitals-monitor' ), $html );

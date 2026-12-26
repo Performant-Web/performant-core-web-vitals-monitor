@@ -73,6 +73,13 @@ Google counts Chrome users over 28 days. This site counts every browser that can
 
 The header shows this in red when Google refused the saved key on its last call. Copy the whole key; switch on the Chrome UX Report API in that Google Cloud project; if the key is restricted, allow this server.
 
+= Does it work with my cookie consent tool? =
+The plugin reads no consent tool. Tick "Wait for the visitor's consent before sending" on the Overview, then run this on pages whose visitor agreed:
+
+`window.perfvitalsConsent = true;`
+
+Until it runs, nothing is sent from that page.
+
 = Can I export the figures? =
 
 Yes. The Pages and Templates tabs have a Download CSV button that sends the rows of the period and device you are viewing, up to 1,000, as a file. `wp performant-vitals list --format=csv` prints the same columns.
@@ -84,6 +91,7 @@ The daily tidy-up is a scheduled task. Check that scheduled tasks run on this si
 == Changelog ==
 
 = 0.1.0 =
+* Wait for consent: a checkbox under the switch; measuring on a page starts only once `window.perfvitalsConsent = true` is set. The privacy text says so.
 * In development.
 * Download CSV on the Pages and Templates tabs: the rows of the chosen period and device, with the columns of `wp performant-vitals list`.
 * Uninstall also removes the plugin's group from Action Scheduler's tables, with its finished and canceled runs and their log lines; other plugins' runs are untouched.

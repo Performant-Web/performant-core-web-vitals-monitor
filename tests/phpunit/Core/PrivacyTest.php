@@ -81,6 +81,14 @@ class PrivacyTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'AIzaSy', $text );
 	}
 
+	public function test_consent_sentence_follows_the_option(): void {
+		$sentence = 'only from pages where the visitor has agreed to be measured';
+		update_option( 'perfvitals_wait_consent', '1', true );
+		$this->assertStringContainsString( $sentence, implode( ' ', $this->plugin_entries() ) );
+		update_option( 'perfvitals_wait_consent', '0', true );
+		$this->assertStringNotContainsString( $sentence, implode( ' ', $this->plugin_entries() ) );
+	}
+
 	public function test_text_names_no_cause(): void {
 		Saved::store_key( 'AIzaSyDUMMYKEYDUMMYKEYDUMMYKEYDUMMYKEY12' );
 		$this->assertSame( 0, preg_match( '/caused|because of|culprit|blame|responsible|slowed by/i', implode( ' ', $this->plugin_entries() ) ) );

@@ -409,6 +409,49 @@ class ScreenTest extends WP_UnitTestCase {
 		}
 	}
 
+	private function post_measuring_with( array $post ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_POST    = $post + array( '_wpnonce' => wp_create_nonce( 'perfvitals_measuring' ) );
+		$_REQUEST = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$hook     = static function ( $location ) {
+			throw new \RuntimeException( $location ); // phpcs:ignore WordPress.Security.EscapeOutput
+		};
+		add_filter( 'wp_redirect', $hook );
+		try {
+			Screen::post_measuring();
+			$this->fail( 'No redirect.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertStringContainsString( 'page=', $e->getMessage() );
+		}
+		remove_filter( 'wp_redirect', $hook );
+		$_POST    = array();
+		$_REQUEST = array();
+	}
+
+	public function test_post_measuring_stores_wait_consent() {
+		$this->post_measuring_with( array( 'on' => '1', 'wait_consent' => '1' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( '1', get_option( 'perfvitals_wait_consent' ) );
+		$this->post_measuring_with( array( 'on' => '1' ) );
+		$this->assertSame( '0', get_option( 'perfvitals_wait_consent' ) );
+	}
+
+	public function test_checkbox_and_text_under_the_switch() {
+		$html = Screen::switch_html();
+		$this->assertStringContainsString( 'Wait for the visitor', $html );
+		$this->assertStringContainsString( 'consent before sending', $html );
+		$this->assertStringContainsString( 'Pages where it is not set send nothing', $html );
+	}
+
+	public function test_nothing_since_consent_line() {
+		$line = 'Nothing has been measured since you switched on Wait for consent';
+		update_option( 'perfvitals_wait_consent', '1', true );
+		update_option( 'perfvitals_measuring', '1' );
+		Lifecycle::update_state( array( 'measuring_since' => time() - 25 * HOUR_IN_SECONDS ) );
+		$this->assertStringContainsString( $line, Screen::switch_html() );
+		Store::add_sample( gmdate( 'Y-m-d' ), 'home', 'front', 'phone', array( 'l' => 1 ) );
+		$this->assertStringNotContainsString( $line, Screen::switch_html() );
+	}
+
 	public function test_a_201_character_note_stores_nothing() {
 		global $wpdb;
 		$wpdb->query( 'TRUNCATE TABLE ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
