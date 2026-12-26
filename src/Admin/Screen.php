@@ -34,6 +34,7 @@ final class Screen {
 		add_action( 'admin_post_perfvitals_settings', array( self::class, 'post_settings' ) );
 		add_action( 'admin_post_perfvitals_note', array( ChangesTab::class, 'post_note' ) );
 		add_action( 'admin_post_perfvitals_note_delete', array( ChangesTab::class, 'post_note_delete' ) );
+		Export::init();
 	}
 
 	/**
