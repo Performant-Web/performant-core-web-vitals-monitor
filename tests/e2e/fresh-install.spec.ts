@@ -10,6 +10,9 @@ const OURS = 'plugins/performant-core-web-vitals-monitor/';
 const SCREEN = 'tools.php?page=performant-core-web-vitals-monitor';
 const TABS = [ 'Overview', 'Pages', 'Templates', 'Changes' ];
 const LAB = 'wp-content/plugins/performant-core-web-vitals-monitor/tests/fixtures/vitals/Lab.php';
+// The page that storeOneSample() posts (Lab::post_sample's defaults): the chart page opened below is its page.
+const STORED_KEY = 'post:123';
+const STORED_TEMPLATE = 'single:post';
 
 /** Run PHP in the site through WP-CLI, with the vitals lab loaded; returns what it printed. */
 function labEval( code: string ): string {
@@ -58,6 +61,14 @@ test.describe( 'Fresh install: measuring on makes no outbound request', () => {
 			await page.locator( '.nav-tab', { hasText: label } ).click();
 			await expect( page.locator( '.nav-tab-active' ) ).toContainText( label );
 		}
+
+		// F9 and F10 (SPEC §12 "Must never 5"): the chart page of the stored page, then the Pages CSV.
+		await admin.visitAdminPage( `${ SCREEN }&tab=pages&chart=${ encodeURIComponent( STORED_KEY ) }&template=${ encodeURIComponent( STORED_TEMPLATE ) }` );
+		await expect( page.getByRole( 'link', { name: 'Back to the Pages list' } ) ).toBeVisible();
+		await admin.visitAdminPage( `${ SCREEN }&tab=pages` );
+		const csv = await page.getByRole( 'link', { name: 'Download CSV' } ).getAttribute( 'href' );
+		expect( csv, 'the Pages tab has a Download CSV link' ).not.toBeNull();
+		expect( ( await page.request.get( csv as string ) ).status() ).toBe( 200 );
 
 		runDueCron();
 
