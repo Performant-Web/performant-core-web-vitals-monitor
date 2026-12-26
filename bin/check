@@ -293,14 +293,26 @@ check_budget() {
 	step budget budget.log 'set -e
 		w() { runuser -u www-data -- wp "$@"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
-		queries() { w profile stage --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
+		# Action Scheduler deletes this option when a plugin is deactivated; the next load then runs its migration (about 8 queries). Settle it before each side and put the starting value back on exit.
+		opt=action_scheduler_migration_status
+		had=0; w option get $opt >/dev/null 2>&1 && had=1
+		was=$(w option get $opt 2>/dev/null || true)
+		restore() { w plugin activate performant-core-web-vitals-monitor $net --quiet; if [ $had = 1 ]; then w option update $opt "$was" --quiet; else w option delete $opt --quiet; fi; }
+		trap restore EXIT
+		settle() { w option update $opt complete --quiet; w cron event run --due-now --quiet; }
+		warm() { w profile stage --fields=stage,query_count --format=csv >/dev/null; }
+		# Each measured load writes its stage rows to budget.log (stderr) and counts their queries.
+		queries() { w profile stage --fields=stage,query_count --format=csv | tee /dev/stderr | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
 		lower() { a=$(queries); b=$(queries); [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
-		trap "w plugin activate performant-core-web-vitals-monitor $net --quiet" EXIT
-		queries >/dev/null
+		settle
+		warm
 		on=$(lower)
+		w profile hook --all --spotlight >&2
 		w plugin deactivate performant-core-web-vitals-monitor $net --quiet
-		queries >/dev/null
+		settle
+		warm
 		off=$(lower)
+		w profile hook --all --spotlight >&2
 		echo "front-end queries: active $on, inactive $off"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
