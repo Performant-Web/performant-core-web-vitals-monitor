@@ -96,19 +96,28 @@ class PrivacyTest extends WP_UnitTestCase {
 
 	/**
 	 * SPEC §10: an admin screen other than ours adds no query. The key option is not autoloaded, so the text
-	 * asks the autoloaded flag instead, with a key saved or not.
+	 * asks the autoloaded flag instead. Covers the four cases: key absent or saved, consent option off or on.
+	 * The option-on cases also check the consent sentence, so the loop proves that path ran.
 	 */
-	public function test_text_costs_no_query_with_or_without_a_key(): void {
+	public function test_text_costs_no_query_in_any_case(): void {
 		global $wpdb;
+		$sentence = 'Loading times are sent only from pages where the visitor has agreed to be measured.';
 		foreach ( array( false, true ) as $connected ) {
-			if ( $connected ) {
-				Saved::store_key( 'AIzaSyDUMMYKEYDUMMYKEYDUMMYKEYDUMMYKEY12' );
+			foreach ( array( '0', '1' ) as $consent ) {
+				if ( $connected ) {
+					Saved::store_key( 'AIzaSyDUMMYKEYDUMMYKEYDUMMYKEYDUMMYKEY12' );
+				}
+				update_option( 'perfvitals_wait_consent', $consent, true );
+				wp_cache_flush(); // A new request: only the autoloaded options are cached.
+				wp_load_alloptions( true );
+				$before = $wpdb->num_queries;
+				$text   = implode( ' ', $this->plugin_entries() );
+				$label  = ( $connected ? 'with a key' : 'without a key' ) . ", consent option '$consent'";
+				$this->assertSame( 0, $wpdb->num_queries - $before, $label );
+				if ( '1' === $consent ) {
+					$this->assertStringContainsString( $sentence, $text, $label );
+				}
 			}
-			wp_cache_flush(); // A new request: only the autoloaded options are cached.
-			wp_load_alloptions( true );
-			$before = $wpdb->num_queries;
-			$this->plugin_entries();
-			$this->assertSame( 0, $wpdb->num_queries - $before, $connected ? 'with a key' : 'without a key' );
 		}
 	}
 
