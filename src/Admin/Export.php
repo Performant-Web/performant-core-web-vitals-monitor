@@ -70,7 +70,7 @@ final class Export {
 	 */
 	public static function handle(): void {
 		if ( ! current_user_can( Screen::capability() ) ) {
-			wp_die( esc_html__( 'You are not allowed to do this.', 'performant-core-web-vitals-monitor' ), '', array( 'response' => 403 ) );
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-core-web-vitals-monitor' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( self::ACTION );
 		// The nonce was checked just above.
