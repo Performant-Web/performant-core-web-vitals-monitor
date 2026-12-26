@@ -155,6 +155,24 @@ final class Store {
 	}
 
 	/**
+	 * One page's daily sums on one template and device, keyed by day (F9). One query.
+	 *
+	 * @param string $page_key The page key.
+	 * @param string $template The row's template.
+	 * @param string $device   all, phone or desktop.
+	 * @param string $from     First Y-m-d day.
+	 * @param string $to       Last Y-m-d day.
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function page_days( string $page_key, string $template, string $device, string $from, string $to ): array {
+		$days = array();
+		foreach ( self::sums( $from, $to, $device, 'day', array( 'page_key' => $page_key, 'template' => $template ) ) as $row ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+			$days[ (string) $row['day'] ] = $row;
+		}
+		return $days;
+	}
+
+	/**
 	 * Rows changed by the last fold(), delete_before() or delete_oldest_day() call.
 	 *
 	 * @var int
