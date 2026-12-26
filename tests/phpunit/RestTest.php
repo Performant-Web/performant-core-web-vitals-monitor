@@ -36,6 +36,23 @@ class RestTest extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
+	public function test_settings_wait_consent() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		update_option( 'perfvitals_keep_data', '1', false );
+		$this->assertSame( 200, $this->post( '/settings', array( 'wait_consent' => true ) )->get_status() );
+		$this->assertSame( '1', get_option( 'perfvitals_wait_consent' ) );
+		$this->post( '/settings', array( 'wait_consent' => false ) );
+		$this->assertSame( '0', get_option( 'perfvitals_wait_consent' ) );
+		$this->assertSame( '1', get_option( 'perfvitals_keep_data' ) );
+		foreach ( array( array( 'wait_consent' => 2 ), array() ) as $body ) {
+			$bad = $this->post( '/settings', $body );
+			$this->assertSame( 400, $bad->get_status() );
+			$this->assertSame( 'perfvitals_bad_request', $bad->as_error()->get_error_code() );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertSame( 403, $this->post( '/settings', array( 'wait_consent' => true ) )->get_status() );
+	}
+
 	/**
 	 * Post a JSON body.
 	 *

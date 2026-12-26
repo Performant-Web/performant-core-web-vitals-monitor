@@ -155,12 +155,33 @@ final class Rest {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function settings( WP_REST_Request $request ) {
-		$keep = self::flag( $request->get_json_params(), 'keep_data' );
-		if ( null === $keep ) {
+		$params = $request->get_json_params();
+		$keys   = array( 'keep_data', 'wait_consent' );
+		$values = array();
+		foreach ( $keys as $key ) {
+			if ( is_array( $params ) && array_key_exists( $key, $params ) ) {
+				$values[ $key ] = self::flag( $params, $key );
+				if ( null === $values[ $key ] ) {
+					return self::bad_request();
+				}
+			}
+		}
+		if ( ! $values ) {
 			return self::bad_request();
 		}
-		self::set_keep_data( $keep );
-		return new WP_REST_Response( array( 'keep_data' => $keep ), 200 );
+		if ( isset( $values['keep_data'] ) ) {
+			self::set_keep_data( $values['keep_data'] );
+		}
+		if ( isset( $values['wait_consent'] ) ) {
+			self::set_wait_consent( $values['wait_consent'] );
+		}
+		return new WP_REST_Response(
+			array(
+				'keep_data'    => (bool) get_option( 'perfvitals_keep_data', false ),
+				'wait_consent' => '1' === (string) get_option( 'perfvitals_wait_consent', '0' ),
+			),
+			200
+		);
 	}
 
 	/**
@@ -174,6 +195,15 @@ final class Rest {
 			return;
 		}
 		delete_option( 'perfvitals_keep_data' );
+	}
+
+	/**
+	 * The Wait for consent box, shared with the no-JavaScript form.
+	 *
+	 * @param bool $wait Whether sending waits for the visitor's consent.
+	 */
+	public static function set_wait_consent( bool $wait ): void {
+		update_option( 'perfvitals_wait_consent', $wait ? '1' : '0', true );
 	}
 
 	/**

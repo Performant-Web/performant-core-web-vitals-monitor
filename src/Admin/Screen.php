@@ -195,6 +195,17 @@ final class Screen {
 				</label>
 				<button type="submit" class="button button-primary"><?php esc_html_e( 'Save', 'performant-core-web-vitals-monitor' ); ?></button>
 			</p>
+			<p>
+				<label>
+					<input type="checkbox" name="wait_consent" value="1" <?php checked( '1' === (string) get_option( 'perfvitals_wait_consent', '0' ) ); ?>>
+					<?php esc_html_e( "Wait for the visitor's consent before sending", 'performant-core-web-vitals-monitor' ); ?>
+				</label>
+				<br>
+				<?php esc_html_e( 'Turn this on if your site asks visitors before measuring them. Your consent tool, or a line of code in your theme, must then set `window.perfvitalsConsent = true` on each page whose visitor agreed. Pages where it is not set send nothing, so the figures here count only visitors who agreed.', 'performant-core-web-vitals-monitor' ); ?>
+			</p>
+			<?php if ( Status::consent_silent() ) : ?>
+				<p><?php esc_html_e( 'Nothing has been measured since you switched on Wait for consent. Check that your consent tool sets `window.perfvitalsConsent = true`.', 'performant-core-web-vitals-monitor' ); ?></p>
+			<?php endif; ?>
 		</form>
 		<?php if ( '' !== $note ) : ?>
 			<p><?php echo esc_html( $note ); ?></p>
@@ -257,6 +268,7 @@ final class Screen {
 		self::guard( 'perfvitals_measuring' );
 		$on = ! empty( $_POST['on'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() checked the nonce.
 		Rest::set_measuring( $on );
+		Rest::set_wait_consent( ! empty( $_POST['wait_consent'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() checked the nonce.
 		self::back( $on ? array( 'perfvitals_test' => 1 ) : array() );
 	}
 

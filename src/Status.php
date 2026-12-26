@@ -202,6 +202,22 @@ final class Status {
 	}
 
 	/**
+	 * Wait for consent is on, measuring has been on for 24 hours and no visit was counted today or yesterday.
+	 */
+	public static function consent_silent(): bool {
+		if ( '1' !== (string) get_option( 'perfvitals_wait_consent', '0' ) || '1' !== (string) get_option( 'perfvitals_measuring', '0' ) ) {
+			return false;
+		}
+		$since = (int) ( Lifecycle::state()['measuring_since'] ?? 0 );
+		if ( $since <= 0 || time() - $since < DAY_IN_SECONDS ) {
+			return false;
+		}
+		$today     = Sampling::today();
+		$yesterday = ( new \DateTimeImmutable( $today, wp_timezone() ) )->modify( '-1 day' )->format( 'Y-m-d' );
+		return 0 === Store::views_between( $yesterday, $today );
+	}
+
+	/**
 	 * Older rows were removed to stay under the cap.
 	 *
 	 * @param array<string,mixed> $state Run state.
