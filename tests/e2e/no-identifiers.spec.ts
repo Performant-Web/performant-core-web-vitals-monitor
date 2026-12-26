@@ -36,3 +36,45 @@ test( 'a measured view changes no cookie or storage and contacts no other host',
 		wpCli( 'option update perfvitals_measuring 0' );
 	}
 } );
+
+test( 'with "w" and consent given, the message holds only the seven keys and nothing is stored', async ( { page, baseURL } ) => {
+	wpCli( 'option update perfvitals_measuring 1' );
+	wpCli( 'option update perfvitals_wait_consent 1' );
+	const postId = createPost( 'No identifiers, consent' );
+	try {
+		await asVisitor( page );
+		const hosts = new Set< string >();
+		const bodies: string[] = [];
+		page.on( 'request', ( request ) => {
+			if ( /^https?:/.test( request.url() ) ) {
+				hosts.add( new URL( request.url() ).host );
+			}
+			if ( request.method() === 'POST' && request.url().includes( 'performant-vitals/v1/collect' ) ) {
+				bodies.push( request.postData() ?? '{}' );
+			}
+		} );
+		const state = () =>
+			page.evaluate( () => {
+				const { wpEmojiSettingsSupports, ...session } = { ...sessionStorage };
+				return JSON.stringify( [ document.cookie, { ...localStorage }, session ] );
+			} );
+		await page.goto( `/?p=${ postId }` );
+		const before = await state();
+		await page.evaluate( () => {
+			( window as unknown as { perfvitalsConsent: boolean } ).perfvitalsConsent = true;
+		} );
+		await page.mouse.click( 20, 20 );
+		await setVisibility( page, 'hidden' );
+		await expect.poll( () => bodies.length ).toBe( 1 );
+		expect( await state() ).toBe( before );
+		for ( const key of Object.keys( JSON.parse( bodies[ 0 ] ) ) ) {
+			expect( [ 'k', 't', 's', 'd', 'l', 'i', 'c' ] ).toContain( key );
+		}
+		expect( [ ...hosts ] ).toEqual( [ new URL( baseURL as string ).host ] );
+	} finally {
+		deletePost( postId );
+		clearViews();
+		wpCli( 'option delete perfvitals_wait_consent' );
+		wpCli( 'option update perfvitals_measuring 0' );
+	}
+} );
