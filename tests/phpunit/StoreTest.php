@@ -228,4 +228,14 @@ class StoreTest extends WP_UnitTestCase {
 		$this->assertSame( 2, array_column( $by_template, 'views', 'template' )['front'] );
 		$this->assertCount( 1, Store::sums( self::DAY, self::DAY, 'desktop', 'day' ) );
 	}
+
+	public function test_page_days_reads_one_page_and_device(): void {
+		require_once __DIR__ . '/../fixtures/vitals/Lab.php';
+		\Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab::load( 'page-chart' );
+		$to   = \Performant\CoreWebVitalsMonitor\Sampling::today();
+		$from = gmdate( 'Y-m-d', strtotime( $to . ' -96 days' ) );
+		$this->assertCount( 90, Store::page_days( 'post:5', 'single:post', 'desktop', $from, $to ) );
+		$this->assertSame( array(), Store::page_days( 'post:5', 'single:post', 'phone', $from, $to ) );
+		$this->assertSame( array(), Store::page_days( 'post:6', 'single:post', 'desktop', $from, $to ) );
+	}
 }

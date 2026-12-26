@@ -32,19 +32,41 @@ final class Timeline {
 	 */
 	public static function render( string $device ): string {
 		$today = new DateTimeImmutable( Sampling::today(), wp_timezone() );
+		$sums  = array();
+		foreach ( Store::sums( $today->modify( '-95 days' )->format( 'Y-m-d' ), $today->format( 'Y-m-d' ), $device, 'day' ) as $row ) {
+			$sums[ (string) $row['day'] ] = $row;
+		}
+		return self::build( $sums, $device, false );
+	}
+
+	/**
+	 * The three charts from daily sums the caller gives (a page's, F9): a metric with no figure says how far it got.
+	 *
+	 * @param array<string,array<string,mixed>> $sums   Daily sums keyed by Y-m-d, from 96 days ago.
+	 * @param string                            $device all, phone or desktop.
+	 */
+	public static function series_html( array $sums, string $device ): string {
+		return self::build( $sums, $device, true );
+	}
+
+	/**
+	 * The charts and the link to the Changes tab.
+	 *
+	 * @param array<string,array<string,mixed>> $sums   Daily sums keyed by day.
+	 * @param string                            $device all, phone or desktop.
+	 * @param bool                              $page   Whether the series is one page's.
+	 */
+	private static function build( array $sums, string $device, bool $page ): string {
+		$today = new DateTimeImmutable( Sampling::today(), wp_timezone() );
 		$days  = array();
 		for ( $i = self::DAYS - 1; $i >= 0; $i-- ) {
 			$days[] = $today->modify( "-{$i} days" )->format( 'Y-m-d' );
-		}
-		$sums = array();
-		foreach ( Store::sums( $today->modify( '-95 days' )->format( 'Y-m-d' ), $today->format( 'Y-m-d' ), $device, 'day' ) as $row ) {
-			$sums[ (string) $row['day'] ] = $row;
 		}
 		$marks = self::marks( Log::rows_between( $days[0], $days[ self::DAYS - 1 ] ) );
 
 		$out = '<div class="perfvitals-timeline">';
 		foreach ( array_keys( Overview::TITLES ) as $metric ) {
-			$out .= self::chart( $metric, $days, $sums, $marks );
+			$out .= self::chart( $metric, $days, $sums, $marks, $page );
 		}
 		$url  = add_query_arg(
 			array(
@@ -79,15 +101,18 @@ final class Timeline {
 	 * @param array<int,string>                            $days   The 90 days.
 	 * @param array<string,array<string,mixed>>            $sums   Daily sums.
 	 * @param array<string,array<int,array<string,mixed>>> $marks  Change rows by day.
+	 * @param bool                                         $page   One page's series: the notice shows the best 7-day count.
 	 */
-	private static function chart( string $metric, array $days, array $sums, array $marks ): string {
+	private static function chart( string $metric, array $days, array $sums, array $marks, bool $page = false ): string {
 		list( $good, $poor ) = Buckets::THRESHOLDS[ $metric ];
 		$points              = array();
 		$top                 = (float) $poor;
 		$last_n              = 0;
+		$best_n              = 0;
 		foreach ( $days as $i => $day ) {
 			$counts = self::counts_with_history( $metric, $day, $sums );
 			$p75    = Buckets::p75( $metric, $counts );
+			$best_n = max( $best_n, array_sum( $counts ) );
 			if ( self::DAYS - 1 === $i ) {
 				$last_n = array_sum( $counts );
 			}
@@ -105,7 +130,7 @@ final class Timeline {
 			$path .= $cmd . self::num( $i * self::STEP + self::STEP / 2 ) . ' ' . $y( $p75['value'] ) . ' ';
 		}
 
-		$svg  = '<svg viewBox="0 0 ' . self::WIDTH . ' ' . self::HEIGHT . '" class="perfvitals-chart" role="img" aria-label="' . esc_attr( self::label( $metric, $points[ self::DAYS - 1 ] ?? null, $last_n, count( $marks ) ) ) . '">';
+		$svg  = '<svg viewBox="0 0 ' . self::WIDTH . ' ' . self::HEIGHT . '" class="perfvitals-chart" role="img" aria-label="' . esc_attr( self::label( $metric, $points[ self::DAYS - 1 ] ?? null, $page ? $best_n : $last_n, count( $marks ) ) ) . '">';
 		$svg .= '<line class="perfvitals-good" x1="0" x2="' . self::WIDTH . '" y1="' . $y( (float) $good ) . '" y2="' . $y( (float) $good ) . '"/>';
 		$svg .= '<line class="perfvitals-poor" x1="0" x2="' . self::WIDTH . '" y1="' . $y( (float) $poor ) . '" y2="' . $y( (float) $poor ) . '"/>';
 		foreach ( $days as $i => $day ) {
@@ -118,7 +143,8 @@ final class Timeline {
 			$svg .= '<path class="perfvitals-line" d="' . esc_attr( trim( $path ) ) . '"/>';
 		}
 		$svg .= '</svg>';
-		return '<h3>' . esc_html( Compare::NAMES[ $metric ] ) . '</h3>' . $svg;
+		$note = $page && array() === $points ? '<p>' . esc_html( Buckets::not_enough( $best_n ) ) . '</p>' : '';
+		return '<h3>' . esc_html( Compare::NAMES[ $metric ] ) . '</h3>' . $note . $svg;
 	}
 
 	/**
