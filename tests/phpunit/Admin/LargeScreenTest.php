@@ -9,8 +9,10 @@ namespace Performant\CoreWebVitalsMonitor\Tests\Admin;
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 
+use Performant\CoreWebVitalsMonitor\Admin\Export;
 use Performant\CoreWebVitalsMonitor\Admin\Overview;
 use Performant\CoreWebVitalsMonitor\Admin\ChangesTab;
+use Performant\CoreWebVitalsMonitor\Admin\PageChart;
 use Performant\CoreWebVitalsMonitor\Admin\Report;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab;
@@ -19,7 +21,8 @@ use WP_UnitTestCase;
 require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
 
 /**
- * Each tab, with its default filters and with Window 7 and Device Phones, makes 10 queries of ours or fewer.
+ * Each tab, with its default filters and with Window 7 and Device Phones, makes 10 queries of ours or fewer;
+ * so do the chart page (F9) and the Pages CSV (F10), which also writes nothing of ours.
  */
 class LargeScreenTest extends WP_UnitTestCase {
 
@@ -116,5 +119,58 @@ class LargeScreenTest extends WP_UnitTestCase {
 			}
 		}
 		$this->assertSame( array(), $over, 'Renders over the budget of ' . self::BUDGET . ' queries of ours.' );
+	}
+
+	/**
+	 * The first page key in ORDER BY page_key ASC, with its template: the chart's page on scenario `large`.
+	 *
+	 * @return array{page_key:string,template:string}
+	 */
+	private function first_page(): array {
+		global $wpdb;
+		$row = $wpdb->get_row( 'SELECT page_key, template FROM ' . Lifecycle::table( 'daily' ) . ' ORDER BY page_key ASC LIMIT 1', ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The name is ours; a test reads it once.
+		$this->assertIsArray( $row, 'Scenario large has no rows.' );
+		return array(
+			'page_key' => (string) $row['page_key'],
+			'template' => (string) $row['template'],
+		);
+	}
+
+	/**
+	 * The chart page for one page, device all, makes 10 queries of ours or fewer (SPEC F9, §10).
+	 */
+	public function test_chart_page_within_the_query_budget_on_large(): void {
+		Lab::load( 'large' );
+		$page = $this->first_page();
+
+		$render                      = static fn (): string => PageChart::html( $page['page_key'], $page['template'], 'all' );
+		list( $queries, $ms, $html ) = $this->measure( $render, array() );
+		fwrite( STDERR, sprintf( "\n  large: %-20s %2d queries of ours, %6.1f ms", 'Chart, one page', $queries, $ms ) );
+		$this->assertStringContainsString( '<svg', $html, 'The chart must draw, not show an empty state.' );
+		$this->assertGreaterThan( 0, $queries, 'The count must see the render\'s queries.' );
+		$this->assertLessThanOrEqual( self::BUDGET, $queries, 'The chart page is over the budget of ' . self::BUDGET . ' queries of ours.' );
+	}
+
+	/**
+	 * The Pages CSV builds at most 1,000 rows, with 10 queries of ours or fewer and no write of ours (SPEC F10, §10).
+	 */
+	public function test_page_csv_within_the_budget_and_writes_nothing_on_large(): void {
+		Lab::load( 'large' );
+		$writes = array();
+		$log    = static function ( $sql ) use ( &$writes ) {
+			if ( false !== strpos( $sql, 'perfvitals_' ) && 1 === preg_match( '/^\s*(INSERT|UPDATE|DELETE|REPLACE|TRUNCATE|ALTER|CREATE|DROP)\b/i', $sql ) ) {
+				$writes[] = $sql;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $log );
+		list( $queries, $ms, $text ) = $this->measure( static fn (): string => Export::body( 'page', 28, 'all' ), array() );
+		remove_filter( 'query', $log );
+		$rows = count( array_filter( explode( "\n", trim( $text ) ) ) ) - 1; // The header line is not a row.
+		fwrite( STDERR, sprintf( "\n  large: %-20s %2d queries of ours, %6.1f ms, %d rows", 'Pages CSV', $queries, $ms, $rows ) );
+		$this->assertGreaterThan( 0, $rows, 'The CSV must have rows.' );
+		$this->assertLessThanOrEqual( 1000, $rows, 'The CSV is over 1,000 rows.' );
+		$this->assertLessThanOrEqual( self::BUDGET, $queries, 'The CSV is over the budget of ' . self::BUDGET . ' queries of ours.' );
+		$this->assertSame( array(), $writes, 'The CSV must write nothing of ours.' );
 	}
 }
