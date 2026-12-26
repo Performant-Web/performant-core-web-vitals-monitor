@@ -28,6 +28,8 @@ class TagTest extends WP_UnitTestCase {
 		update_option( 'perfvitals_measuring', '1' );
 		update_option( 'perfvitals_paused_day', '' );
 		update_option( 'perfvitals_rate', 100 );
+		// Part 2 (#146) creates this autoloaded option on activation; until then the test creates it so a read costs no query.
+		update_option( 'perfvitals_wait_consent', '0' );
 		wp_set_current_user( 0 );
 		wp_scripts()->queue = array();
 		wp_scripts()->done  = array();
@@ -132,6 +134,38 @@ class TagTest extends WP_UnitTestCase {
 		$this->assertSame( 1, substr_count( $html, 'id="perfvitals-config"' ) );
 		$this->assertSame( 1, preg_match_all( '#<script[^>]*defer[^>]*id=[\'"]perfvitals-js[\'"]|<script[^>]*id=[\'"]perfvitals-js[\'"][^>]*defer#', $html ) );
 		$this->assertLessThanOrEqual( 300, strlen( preg_match( '#<script[^>]*perfvitals-config.*?</script>#s', $html, $m ) ? $m[0] : '' ) );
+	}
+
+	/**
+	 * The consent option adds "w":1 as the last key, six bytes, and nothing else.
+	 */
+	public function test_wait_consent_adds_w_only(): void {
+		$id  = self::factory()->post->create();
+		$url = get_permalink( $id );
+		$off = $this->footer( $url );
+		$this->assertArrayNotHasKey( 'w', $this->config( $off ) );
+
+		update_option( 'perfvitals_wait_consent', '1' );
+		wp_scripts()->done = array();
+
+		$on     = $this->footer( $url );
+		$config = $this->config( $on );
+		$this->assertSame( 1, $config['w'] );
+		$this->assertSame( 'w', array_key_last( $config ) );
+		$tag = static fn( string $html ): string => preg_match( '#<script[^>]*perfvitals-config.*?</script>#s', $html, $m ) ? $m[0] : '';
+		$this->assertLessThanOrEqual( 300, strlen( $tag( $on ) ) );
+		$this->assertSame( $tag( $off ), str_replace( ',"w":1', '', $tag( $on ) ) );
+		$this->assertSame( 6, strlen( $tag( $on ) ) - strlen( $tag( $off ) ) );
+	}
+
+	/**
+	 * Option on, measuring off: no tag.
+	 */
+	public function test_wait_consent_with_measuring_off_prints_nothing(): void {
+		update_option( 'perfvitals_wait_consent', '1' );
+		update_option( 'perfvitals_measuring', '0' );
+		$id = self::factory()->post->create();
+		$this->assertStringNotContainsString( 'perfvitals', $this->footer( get_permalink( $id ) ) );
 	}
 
 	/**

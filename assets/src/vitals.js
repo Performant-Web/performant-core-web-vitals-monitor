@@ -37,6 +37,10 @@ import { onCLS, onINP, onLCP } from 'web-vitals';
 			return;
 		}
 		sent = true;
+		// The owner asked to wait for consent: send only if the page says so right now. Nothing is stored.
+		if ( config.w && window.perfvitalsConsent !== true ) {
+			return;
+		}
 		nav.sendBeacon(
 			config.u,
 			JSON.stringify( { k: config.k, t: config.t, s: config.s, d: mobile ? 'p' : 'd', ...values } )

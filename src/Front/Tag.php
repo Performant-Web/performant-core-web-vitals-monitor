@@ -104,12 +104,16 @@ final class Tag {
 			return null;
 		}
 
-		return array(
+		$config = array(
 			'u' => rest_url( 'performant-vitals/v1/collect' ),
 			'k' => $identity['key'],
 			't' => $identity['template'],
 			's' => $signature,
 			'r' => Sampling::rate(),
 		);
+		if ( '1' === (string) get_option( 'perfvitals_wait_consent', '0' ) ) {
+			$config['w'] = 1;
+		}
+		return $config;
 	}
 }
