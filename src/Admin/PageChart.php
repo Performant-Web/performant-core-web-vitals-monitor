@@ -47,7 +47,7 @@ final class PageChart {
 
 		list( $name ) = Names::page_name( $page_key, $template );
 		$out          = '<h2>' . esc_html( $name ) . '</h2>' . $back;
-		$out         .= Overview::filters_html( 'pages', '<input type="hidden" name="chart" value="' . esc_attr( $page_key ) . '">', false );
+		$out         .= Overview::filters_html( 'pages', '<input type="hidden" name="chart" value="' . esc_attr( $page_key ) . '"><input type="hidden" name="template" value="' . esc_attr( $template ) . '">', false );
 		$out         .= '<p>' . esc_html__( "Changes marked here are the site's, not only this page's.", 'performant-core-web-vitals-monitor' ) . '</p>';
 		return $out . Timeline::series_html( $sums, $device );
 	}

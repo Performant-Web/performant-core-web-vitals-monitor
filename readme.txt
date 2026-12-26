@@ -84,6 +84,10 @@ Until it runs, nothing is sent from that page.
 
 Yes. The Pages and Templates tabs have a Download CSV button that sends the rows of the period and device you are viewing, up to 1,000, as a file. `wp performant-vitals list --format=csv` prints the same columns.
 
+= Can I see a single page's figures over time? =
+
+Yes. On the Pages tab, choose Chart under a page's name. It draws the last 90 days of LCP, INP and CLS for that page. A day's figure is drawn only once the page has 20 samples for it; below that the chart says "Not enough visits yet".
+
 = The daily tidy-up hasn't run since … =
 
 The daily tidy-up is a scheduled task. Check that scheduled tasks run on this site: Tools → Site Health. If the site sets `DISABLE_WP_CRON`, it needs a real cron job to run WordPress's scheduled tasks.
@@ -91,6 +95,7 @@ The daily tidy-up is a scheduled task. Check that scheduled tasks run on this si
 == Changelog ==
 
 = 0.1.0 =
+* The Pages tab: a Chart row action opens one page's 90-day charts.
 * Wait for consent: a checkbox under the switch; measuring on a page starts only once `window.perfvitalsConsent = true` is set. The privacy text says so.
 * In development.
 * Download CSV on the Pages and Templates tabs: the rows of the chosen period and device, with the columns of `wp performant-vitals list`.
