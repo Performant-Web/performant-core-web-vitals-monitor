@@ -120,6 +120,10 @@ final class Report {
 	 * The Pages tab: the 1,000 most visited pages, 50 a page, or an empty state (SPEC F4).
 	 */
 	public static function pages_html(): string {
+		$chart = isset( $_GET['chart'] ) ? sanitize_text_field( wp_unslash( $_GET['chart'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
+		if ( '' !== $chart ) {
+			return PageChart::html( $chart, self::template_arg(), Overview::device() );
+		}
 		if ( ! Store::has_rows() ) {
 			return self::templates_html();
 		}
@@ -237,13 +241,33 @@ final class Report {
 	 */
 	private static function page_cell( array $row ): string {
 		list( $name, $link ) = Names::page_name( (string) $row['page_key'], (string) $row['template'] );
+		$chart               = '<span class="chart"><a href="' . esc_url( self::chart_url( (string) $row['page_key'], (string) $row['template'] ) ) . '">' . esc_html__( 'Chart', 'performant-core-web-vitals-monitor' ) . '</a></span>';
 		if ( '' === $link ) {
-			return esc_html( $name );
+			return esc_html( $name ) . '<div class="row-actions">' . $chart . '</div>';
 		}
 		$out  = '<a href="' . esc_url( $link ) . '">' . esc_html( $name ) . '</a>';
 		$out .= '<div class="row-actions"><span class="view"><a href="' . esc_url( $link ) . '">' . esc_html__( 'View page', 'performant-core-web-vitals-monitor' ) . '</a> | </span>';
-		$out .= '<span class="psi"><a href="' . esc_url( self::PSI_URL . rawurlencode( $link ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Test in PageSpeed Insights', 'performant-core-web-vitals-monitor' ) . '</a></span>';
+		$out .= '<span class="psi"><a href="' . esc_url( self::PSI_URL . rawurlencode( $link ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Test in PageSpeed Insights', 'performant-core-web-vitals-monitor' ) . '</a> | </span>' . $chart;
 		return $out . GoogleTab::row_action( (string) $row['page_key'] ) . '</div>' . GoogleTab::page_line( (string) $row['page_key'] );
+	}
+
+	/**
+	 * The link to one page's chart (SPEC F9).
+	 *
+	 * @param string $page_key The page key.
+	 * @param string $template The page's template.
+	 */
+	private static function chart_url( string $page_key, string $template ): string {
+		return add_query_arg(
+			array(
+				'page'     => Screen::SLUG,
+				'tab'      => 'pages',
+				'chart'    => rawurlencode( $page_key ),
+				'template' => rawurlencode( $template ),
+				'device'   => Overview::device(),
+			),
+			admin_url( 'tools.php' )
+		);
 	}
 
 	/**

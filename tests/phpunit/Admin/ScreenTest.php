@@ -510,6 +510,39 @@ class ScreenTest extends WP_UnitTestCase {
 		Screen::render();
 	}
 
+	public function test_pages_row_has_a_chart_link_even_for_a_deleted_post() {
+		$html = $this->pages( 'page-chart' );
+		$this->assertStringContainsString( 'chart=post%3A5', $html );
+		$this->assertStringContainsString( 'template=single%3Apost', $html );
+		wp_delete_post( 5, true );
+		$this->assertStringContainsString( 'chart=post%3A5', Report::pages_html() );
+	}
+
+	public function test_chart_argument_shows_the_page_chart_instead_of_the_table() {
+		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
+		Lab::load( 'page-chart' );
+		$_GET = array(
+			'tab'      => 'pages',
+			'chart'    => 'post:5',
+			'template' => 'single:post',
+		);
+		$html = Report::pages_html();
+		$this->assertStringContainsString( 'Back to the Pages list', $html );
+		$this->assertStringNotContainsString( '<table', $html );
+	}
+
+	public function test_a_subscriber_gets_403_on_the_chart() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		add_filter( 'wp_die_handler', array( $this, 'die_handler' ) );
+		$_GET = array(
+			'tab'      => 'pages',
+			'chart'    => 'post:5',
+			'template' => 'single:post',
+		);
+		$this->expectExceptionMessage( '403' );
+		Screen::render();
+	}
+
 	public function die_handler() {
 		return static function ( $message, $title, $args ) {
 			throw new \RuntimeException( esc_html( (string) ( $args['response'] ?? '' ) ) );
