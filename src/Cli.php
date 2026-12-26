@@ -8,7 +8,7 @@
 namespace Performant\CoreWebVitalsMonitor;
 
 use DateTimeImmutable;
-use Performant\CoreWebVitalsMonitor\Admin\Names;
+use Performant\CoreWebVitalsMonitor\Admin\Export;
 use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Crux\Client;
 use Performant\CoreWebVitalsMonitor\Crux\Routes;
@@ -32,21 +32,7 @@ final class Cli {
 		'result',
 	);
 
-	const COLUMNS = array(
-		'key',
-		'template',
-		'url',
-		'visits',
-		'lcp_p75',
-		'lcp_rating',
-		'lcp_flag',
-		'inp_p75',
-		'inp_rating',
-		'inp_flag',
-		'cls_p75',
-		'cls_rating',
-		'cls_flag',
-	);
+	const COLUMNS = Export::COLUMNS;
 
 	/**
 	 * Show the plugin's diagnostics as a table.
@@ -155,7 +141,7 @@ final class Cli {
 		} else {
 			$rows = Stats::order( Stats::pages( $window, $device ), 'rating' );
 		}
-		$items = array_map( array( $this, 'item' ), $rows );
+		$items = array_map( array( Export::class, 'item' ), $rows );
 		\WP_CLI\Utils\format_items( $format, $items, self::COLUMNS );
 	}
 
@@ -295,37 +281,6 @@ final class Cli {
 			'found'    => (int) $row['found'],
 			'result'   => $result,
 		);
-	}
-
-	/**
-	 * One output row.
-	 *
-	 * @param array<string,mixed> $row A row of Stats::pages() or Stats::templates().
-	 * @return array<string,string|int>
-	 */
-	private function item( array $row ): array {
-		$template = (string) $row['template'];
-		$key      = isset( $row['page_key'] ) ? (string) $row['page_key'] : $template;
-		$url      = isset( $row['page_key'] ) ? Names::page_name( $key, $template )[1] : '';
-		$item     = array(
-			'key'      => $key,
-			'template' => $template,
-			'url'      => $url,
-			'visits'   => (int) $row['visits'],
-		);
-		foreach ( array( 'lcp', 'inp', 'cls' ) as $metric ) {
-			$figure = $row['metrics'][ $metric ];
-			$value  = $figure['p75']['value'] ?? null;
-			if ( null === $value ) {
-				$text = '';
-			} else {
-				$text = 'cls' === $metric ? number_format( (float) $value, 3, '.', '' ) : (string) (int) round( (float) $value );
-			}
-			$item[ $metric . '_p75' ]    = $text;
-			$item[ $metric . '_rating' ] = $figure['rating'];
-			$item[ $metric . '_flag' ]   = $figure['flag'];
-		}
-		return $item;
 	}
 
 	/**

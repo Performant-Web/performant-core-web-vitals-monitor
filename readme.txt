@@ -73,6 +73,10 @@ Google counts Chrome users over 28 days. This site counts every browser that can
 
 The header shows this in red when Google refused the saved key on its last call. Copy the whole key; switch on the Chrome UX Report API in that Google Cloud project; if the key is restricted, allow this server.
 
+= Can I export the figures? =
+
+Yes. The Pages and Templates tabs have a Download CSV button that sends the rows of the period and device you are viewing, up to 1,000, as a file. `wp performant-vitals list --format=csv` prints the same columns.
+
 = The daily tidy-up hasn't run since … =
 
 The daily tidy-up is a scheduled task. Check that scheduled tasks run on this site: Tools → Site Health. If the site sets `DISABLE_WP_CRON`, it needs a real cron job to run WordPress's scheduled tasks.
@@ -81,6 +85,7 @@ The daily tidy-up is a scheduled task. Check that scheduled tasks run on this si
 
 = 0.1.0 =
 * In development.
+* Download CSV on the Pages and Templates tabs: the rows of the chosen period and device, with the columns of `wp performant-vitals list`.
 * Uninstall also removes the plugin's group from Action Scheduler's tables, with its finished and canceled runs and their log lines; other plugins' runs are untouched.
 * Privacy: Settings → Privacy → Policy Guide gets suggested policy text for the plugin: that it measures loading times anonymously, and, once a Google key is saved, what Google receives.
 * WP-CLI: `wp performant-vitals status`, `wp performant-vitals measuring <on|off>`, `wp performant-vitals list` (pages or templates, table, JSON or CSV) and `wp performant-vitals changes [--days=<n>] [--format=<table|json|csv>]` (the change log, newest day first, with each day's result; `happened` is UTC; 90 days by default, 1 to 400), with exit codes 0, 1 (a table is missing) and 2 (a wrong argument).

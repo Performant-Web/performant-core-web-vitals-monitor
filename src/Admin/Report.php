@@ -41,12 +41,13 @@ final class Report {
 			return '<p>' . esc_html( self::not_measured_text() ) . ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Go to the Overview', 'performant-core-web-vitals-monitor' ) . '</a></p>';
 		}
 		$out  = $measuring ? '' : '<p>' . esc_html__( 'Measuring is off.', 'performant-core-web-vitals-monitor' ) . '</p>';
+		$rows = Stats::templates( Overview::window(), Overview::device() );
+		$out .= Export::button_html( 'template', array() !== $rows );
 		$out .= '<table class="wp-list-table widefat fixed striped perfvitals-stack"><thead><tr>';
 		foreach ( array( 'Template', 'Visits', 'LCP', 'INP', 'CLS' ) as $head ) {
 			$out .= '<th scope="col">' . esc_html( $head ) . '</th>';
 		}
 		$out .= '</tr></thead><tbody>';
-		$rows = Stats::templates( Overview::window(), Overview::device() );
 		if ( array() === $rows ) {
 			$out .= '<tr><td colspan="5">' . esc_html__( 'Nothing was measured for this period, device and filter.', 'performant-core-web-vitals-monitor' ) . '</td></tr>';
 		}
@@ -125,6 +126,8 @@ final class Report {
 		$measuring = '1' === (string) get_option( 'perfvitals_measuring', '0' );
 		$template  = self::template_arg();
 		$rows      = Stats::pages( Overview::window(), Overview::device(), '' === $template ? null : $template );
+		// The file ignores the template and rating filters, so ask again only when one hid every row.
+		$any = array() !== $rows || ( '' !== $template && array() !== Stats::pages( Overview::window(), Overview::device() ) );
 		if ( '' !== self::rating_arg() ) {
 			$rows = Stats::filter_rating( $rows, self::rating_arg() );
 		}
@@ -137,6 +140,7 @@ final class Report {
 		self::prime_caches( $rows );
 
 		$out  = $measuring ? '' : '<p>' . esc_html__( 'Measuring is off.', 'performant-core-web-vitals-monitor' ) . '</p>';
+		$out .= Export::button_html( 'page', $any );
 		$out .= self::order_links_html();
 		$out .= '<table class="wp-list-table widefat fixed striped perfvitals-stack"><thead><tr>';
 		foreach ( array( 'Page', 'Visits', 'LCP', 'INP', 'CLS' ) as $head ) {
