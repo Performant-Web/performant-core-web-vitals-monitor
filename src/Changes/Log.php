@@ -148,7 +148,7 @@ final class Log {
 	public static function delete_note( int $id ) {
 		global $wpdb;
 		$suppress = $wpdb->suppress_errors( true );
-		$deleted  = $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . Lifecycle::table( 'changes' ) . " WHERE id = %d AND kind = 'note'", $id ) ); // phpcs:ignore WordPress.DB
+		$deleted  = $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id = %d AND kind = 'note'", Lifecycle::table( 'changes' ), $id ) ); // phpcs:ignore WordPress.DB
 		$wpdb->suppress_errors( $suppress );
 		if ( ! $deleted ) {
 			return new WP_Error( 'perfvitals_not_a_note', __( 'There is no such note.', 'performant-core-web-vitals-monitor' ), array( 'status' => 404 ) );
@@ -164,7 +164,7 @@ final class Log {
 	 */
 	public static function get( int $id ): ?array {
 		global $wpdb;
-		$rows = self::rows( $wpdb->prepare( 'SELECT * FROM ' . Lifecycle::table( 'changes' ) . ' WHERE id = %d', $id ) ); // phpcs:ignore WordPress.DB
+		$rows = self::rows( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', Lifecycle::table( 'changes' ), $id ) ); // phpcs:ignore WordPress.DB
 		return $rows[0] ?? null;
 	}
 
@@ -179,7 +179,9 @@ final class Log {
 		global $wpdb;
 		$table = Lifecycle::table( 'changes' );
 		$sql   = $wpdb->prepare(
-			"SELECT c.* FROM {$table} c JOIN ( SELECT DISTINCT day FROM {$table} ORDER BY day DESC LIMIT %d OFFSET %d ) d ON c.day = d.day ORDER BY c.day DESC, c.happened, c.id", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders
+			'SELECT c.* FROM %i c JOIN ( SELECT DISTINCT day FROM %i ORDER BY day DESC LIMIT %d OFFSET %d ) d ON c.day = d.day ORDER BY c.day DESC, c.happened, c.id', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders
+			$table,
+			$table,
 			max( 1, $per_page ),
 			max( 0, $page - 1 ) * max( 1, $per_page )
 		);
@@ -192,7 +194,7 @@ final class Log {
 	public static function count_rows(): int {
 		global $wpdb;
 		$suppress = $wpdb->suppress_errors( true );
-		$count    = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
+		$count    = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Lifecycle::table( 'changes' ) ) ); // phpcs:ignore WordPress.DB
 		$wpdb->suppress_errors( $suppress );
 		return $count;
 	}
@@ -203,7 +205,7 @@ final class Log {
 	public static function count_days(): int {
 		global $wpdb;
 		$suppress = $wpdb->suppress_errors( true );
-		$count    = (int) $wpdb->get_var( 'SELECT COUNT(DISTINCT day) FROM ' . Lifecycle::table( 'changes' ) ); // phpcs:ignore WordPress.DB
+		$count    = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT day) FROM %i', Lifecycle::table( 'changes' ) ) ); // phpcs:ignore WordPress.DB
 		$wpdb->suppress_errors( $suppress );
 		return $count;
 	}
@@ -217,7 +219,7 @@ final class Log {
 	 */
 	public static function between( string $from_day, string $to_day ): array {
 		global $wpdb;
-		$sql = $wpdb->prepare( 'SELECT * FROM ' . Lifecycle::table( 'changes' ) . ' WHERE day BETWEEN %s AND %s ORDER BY day DESC, happened, id', $from_day, $to_day ); // phpcs:ignore WordPress.DB
+		$sql = $wpdb->prepare( 'SELECT * FROM %i WHERE day BETWEEN %s AND %s ORDER BY day DESC, happened, id', Lifecycle::table( 'changes' ), $from_day, $to_day ); // phpcs:ignore WordPress.DB
 		return self::group( self::rows( $sql ) );
 	}
 
@@ -244,18 +246,18 @@ final class Log {
 		global $wpdb;
 		$table = Lifecycle::table( 'changes' );
 		do {
-			$old = self::statement( $wpdb->prepare( "DELETE FROM {$table} WHERE day < %s LIMIT %d", ( new \DateTimeImmutable( 'today', wp_timezone() ) )->modify( '-' . self::MAX_DAYS . ' days' )->format( 'Y-m-d' ), self::DELETE_BATCH ) ); // phpcs:ignore WordPress.DB
+			$old = self::statement( $wpdb->prepare( 'DELETE FROM %i WHERE day < %s LIMIT %d', $table, ( new \DateTimeImmutable( 'today', wp_timezone() ) )->modify( '-' . self::MAX_DAYS . ' days' )->format( 'Y-m-d' ), self::DELETE_BATCH ) ); // phpcs:ignore WordPress.DB
 		} while ( $old >= self::DELETE_BATCH && microtime( true ) < $deadline );
 		if ( $old >= self::DELETE_BATCH ) {
 			return true;
 		}
 
-		$extra = (int) self::statement( "SELECT COUNT(*) FROM {$table}", true ) - self::MAX_ROWS; // phpcs:ignore WordPress.DB
+		$extra = (int) self::statement( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ), true ) - self::MAX_ROWS; // phpcs:ignore WordPress.DB
 		if ( $extra <= 0 ) {
 			return false;
 		}
 		$batch = min( $extra, self::DELETE_BATCH );
-		self::statement( $wpdb->prepare( "DELETE FROM {$table} ORDER BY happened, id LIMIT %d", $batch ) ); // phpcs:ignore WordPress.DB
+		self::statement( $wpdb->prepare( 'DELETE FROM %i ORDER BY happened, id LIMIT %d', $table, $batch ) ); // phpcs:ignore WordPress.DB
 		return $extra > $batch;
 	}
 

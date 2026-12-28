@@ -5,6 +5,10 @@
 .distignore
 .wp-env.json
 .wp-env.override.json
+bunfig.toml
+pnpm-lock.yaml
+yarn.lock
+docs
 .phpunit.result.cache
 .phpunit.cache
 node_modules
