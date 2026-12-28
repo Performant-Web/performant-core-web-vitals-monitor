@@ -197,14 +197,14 @@ final class Jobs {
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $groups ) ) ) !== $groups ) {
 			return;
 		}
-		$group = $wpdb->get_var( $wpdb->prepare( "SELECT group_id FROM {$groups} WHERE slug = %s", self::GROUP ) );
+		$group = $wpdb->get_var( $wpdb->prepare( 'SELECT group_id FROM %i WHERE slug = %s', $groups, self::GROUP ) );
 		if ( null === $group ) {
 			return;
 		}
 		$actions = $wpdb->prefix . 'actionscheduler_actions';
 		$logs    = $wpdb->prefix . 'actionscheduler_logs';
-		$wpdb->query( $wpdb->prepare( "DELETE l FROM {$logs} l INNER JOIN {$actions} a ON a.action_id = l.action_id WHERE a.group_id = %d", $group ) );
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$actions} WHERE group_id = %d", $group ) );
+		$wpdb->query( $wpdb->prepare( 'DELETE l FROM %i l INNER JOIN %i a ON a.action_id = l.action_id WHERE a.group_id = %d', $logs, $actions, $group ) );
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE group_id = %d', $actions, $group ) );
 		$wpdb->delete( $groups, array( 'group_id' => (int) $group ) );
 		// phpcs:enable
 	}

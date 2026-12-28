@@ -60,7 +60,7 @@ final class Store {
 			return 0;
 		}
 		$suppress = $wpdb->suppress_errors( true );
-		$sum      = $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(views) FROM ' . Lifecycle::table( 'daily' ) . ' WHERE day = %s', $day ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The name is ours.
+		$sum      = $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(views) FROM %i WHERE day = %s', Lifecycle::table( 'daily' ), $day ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->suppress_errors( $suppress );
 		return (int) $sum;
 	}
@@ -77,7 +77,7 @@ final class Store {
 			return 0;
 		}
 		$suppress = $wpdb->suppress_errors( true );
-		$sum      = $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(views) FROM ' . Lifecycle::table( 'daily' ) . ' WHERE day BETWEEN %s AND %s', $from_day, $to_day ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The name is ours.
+		$sum      = $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(views) FROM %i WHERE day BETWEEN %s AND %s', Lifecycle::table( 'daily' ), $from_day, $to_day ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->suppress_errors( $suppress );
 		return (int) $sum;
 	}
@@ -88,7 +88,7 @@ final class Store {
 	public static function latest_day(): ?string {
 		global $wpdb;
 		$suppress = $wpdb->suppress_errors( true );
-		$day      = $wpdb->get_var( 'SELECT MAX(day) FROM ' . Lifecycle::table( 'daily' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- The name is ours.
+		$day      = $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(day) FROM %i', Lifecycle::table( 'daily' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->suppress_errors( $suppress );
 		return is_string( $day ) ? $day : null;
 	}
@@ -116,8 +116,8 @@ final class Store {
 		$keys   = array( 'site' => '', 'template' => 'template', 'page' => 'page_key, template', 'day' => 'day', 'day_template' => 'day, template' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$sums   = implode( ', ', array_map( static fn ( string $c ): string => "SUM({$c}) AS {$c}", Lifecycle::counter_columns() ) );
 		$select = ( '' === $keys[ $group ] ? '' : $keys[ $group ] . ', ' ) . "SUM(views) AS views, {$sums}";
-		$sql    = 'SELECT ' . $select . ' FROM ' . Lifecycle::table( 'daily' ) . ' WHERE day BETWEEN %s AND %s';
-		$args   = array( $from, $to );
+		$sql    = 'SELECT ' . $select . ' FROM %i WHERE day BETWEEN %s AND %s';
+		$args   = array( Lifecycle::table( 'daily' ), $from, $to );
 		if ( 'all' !== $device ) {
 			$sql   .= ' AND device = %s';
 			$args[] = $device;
@@ -225,21 +225,22 @@ final class Store {
 			return false;
 		}
 
-		$in      = implode( ', ', array_fill( 0, count( $keys ), '%s' ) );
-		$args    = array_merge( array( $day ), $keys );
-		$columns = Lifecycle::counter_columns();
-		$sums    = implode( ', ', array_map( static fn ( string $c ): string => "SUM({$c}) AS n_{$c}", $columns ) );
-		$names   = implode( ', ', $columns );
-		$adds    = implode( ', ', array_map( static fn ( string $c ): string => "{$c} = {$c} + n_{$c}", $columns ) );
-		$fold    = "INSERT INTO {$table} (day, page_key, template, device, views, {$names}) "
-			. "SELECT s.d, 'other', s.t, s.v, s.nviews, " . implode( ', ', array_map( static fn ( string $c ): string => "s.n_{$c}", $columns ) ) . " FROM (SELECT day AS d, template AS t, device AS v, SUM(views) AS nviews, {$sums} FROM {$table} WHERE day = %s AND page_key IN ({$in}) GROUP BY day, template, device) AS s "
-			. "ON DUPLICATE KEY UPDATE views = views + nviews, {$adds}";
-		$delete  = "DELETE FROM {$table} WHERE day = %s AND page_key IN ({$in})";
+		$in          = implode( ', ', array_fill( 0, count( $keys ), '%s' ) );
+		$columns     = Lifecycle::counter_columns();
+		$sums        = implode( ', ', array_map( static fn ( string $c ): string => "SUM({$c}) AS n_{$c}", $columns ) );
+		$names       = implode( ', ', $columns );
+		$adds        = implode( ', ', array_map( static fn ( string $c ): string => "{$c} = {$c} + n_{$c}", $columns ) );
+		$fold        = 'INSERT INTO %i (day, page_key, template, device, views, ' . $names . ') '
+			. 'SELECT s.d, \'other\', s.t, s.v, s.nviews, ' . implode( ', ', array_map( static fn ( string $c ): string => "s.n_{$c}", $columns ) ) . ' FROM (SELECT day AS d, template AS t, device AS v, SUM(views) AS nviews, ' . $sums . ' FROM %i WHERE day = %s AND page_key IN (' . $in . ') GROUP BY day, template, device) AS s '
+			. 'ON DUPLICATE KEY UPDATE views = views + nviews, ' . $adds;
+		$delete      = 'DELETE FROM %i WHERE day = %s AND page_key IN (' . $in . ')';
+		$fold_args   = array_merge( array( $table, $table, $day ), $keys );
+		$delete_args = array_merge( array( $table, $day ), $keys );
 
 		$suppress = $wpdb->suppress_errors( true );
 		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$read = $wpdb->query( $wpdb->prepare( $fold, $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery
-		$gone = false === $read ? false : $wpdb->query( $wpdb->prepare( $delete, $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery
+		$read = $wpdb->query( $wpdb->prepare( $fold, $fold_args ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery
+		$gone = false === $read ? false : $wpdb->query( $wpdb->prepare( $delete, $delete_args ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery
 		if ( false === $gone ) {
 			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->suppress_errors( $suppress );
@@ -265,7 +266,7 @@ final class Store {
 		if ( ! self::valid_day( $day ) ) {
 			return 0;
 		}
-		$sql           = $wpdb->prepare( 'DELETE FROM ' . Lifecycle::table( 'daily' ) . ' WHERE day < %s LIMIT %d', $day, $limit ); // phpcs:ignore WordPress.DB.PreparedSQL -- The name is ours.
+		$sql           = $wpdb->prepare( 'DELETE FROM %i WHERE day < %s LIMIT %d', Lifecycle::table( 'daily' ), $day, $limit );
 		self::$changed = (int) self::read( $sql, 'query' );
 		return self::$changed;
 	}
@@ -274,15 +275,17 @@ final class Store {
 	 * How many rows the table holds.
 	 */
 	public static function count_rows(): int {
-		return (int) self::read( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'daily' ), 'var' ); // phpcs:ignore WordPress.DB.PreparedSQL -- The name is ours.
+		global $wpdb;
+		return (int) self::read( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Lifecycle::table( 'daily' ) ), 'var' );
 	}
 
 	/**
 	 * Whether the table holds any row: one query, false for a missing table.
 	 */
 	public static function has_rows(): bool {
+		global $wpdb;
 		try {
-			return null !== self::read( 'SELECT 1 FROM ' . Lifecycle::table( 'daily' ) . ' LIMIT 1', 'var' ); // phpcs:ignore WordPress.DB.PreparedSQL -- The name is ours.
+			return null !== self::read( $wpdb->prepare( 'SELECT 1 FROM %i LIMIT 1', Lifecycle::table( 'daily' ) ), 'var' );
 		} catch ( \RuntimeException $e ) {
 			return false;
 		}
@@ -298,11 +301,11 @@ final class Store {
 		global $wpdb;
 		self::$changed = 0;
 		$table         = Lifecycle::table( 'daily' );
-		$oldest        = self::read( "SELECT MIN(day) FROM {$table}", 'var' ); // phpcs:ignore WordPress.DB.PreparedSQL -- The name is ours.
+		$oldest        = self::read( $wpdb->prepare( 'SELECT MIN(day) FROM %i', $table ), 'var' );
 		if ( ! is_string( $oldest ) ) {
 			return 0;
 		}
-		$sql           = $wpdb->prepare( "DELETE FROM {$table} WHERE day = %s LIMIT %d", $oldest, $limit ); // phpcs:ignore WordPress.DB.PreparedSQL -- The name is ours.
+		$sql           = $wpdb->prepare( 'DELETE FROM %i WHERE day = %s LIMIT %d', $table, $oldest, $limit );
 		self::$changed = (int) self::read( $sql, 'query' );
 		return self::$changed;
 	}
