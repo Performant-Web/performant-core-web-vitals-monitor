@@ -7,13 +7,18 @@ Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-See how fast your pages are for real visitors, by page and template, with every update marked on the timeline. Data stays on your site.
+See how fast your pages are for real visitors, by page and template, with every update marked on the timeline. Measurements stay on your site.
 
 == Description ==
 
-Performant Core Web Vitals Monitor is in development and not yet released.
+Performant Core Web Vitals Monitor measures the three Core Web Vitals (LCP, INP and CLS) in your visitors' own browsers and shows them on your site, under Tools → Core Web Vitals.
 
-* Optional: Google's Chrome UX Report figures with your own free key, kept 25 weeks, for phones and desktop.
+* Measuring is off until you switch it on. Then it measures every public page, and busy sites are sampled automatically.
+* The Overview shows a 90-day timeline for each metric, with every plugin, theme and WordPress update, activation and deactivation marked on the day it happened.
+* The Pages and Templates tabs show each page and each template against the good and poor limits, for all devices or phones or desktops, for the last 7 or 28 days.
+* The Changes tab compares the figures before and after each day with a change, and lets you add your own dated notes.
+* Optional: Google's Chrome UX Report figures for the site and for single pages, with your own free Google key: phones and desktop, 25 weekly periods of history, replaced at each refresh.
+* Nothing is sent to us, and no account is needed.
 
 == Third-party code ==
 
@@ -41,17 +46,25 @@ Open Tools → Core Web Vitals, press "Copy diagnostics" at the foot of the scre
 
 On a large multisite network, run `wp performant-vitals cleanup --network` before deleting the plugin. It removes the plugin's data from every site, 100 sites at a time (sites with "Keep data when the plugin is deleted" keep their measurements and change log), and asks first unless you add `--yes`. The plugin then does nothing on any site until you delete it, or deactivate and activate it again to start over.
 
+= What happens when I deactivate the plugin? =
+
+Measuring stops, and the plugin's scheduled tasks are removed. Nothing is sent from your pages and the measuring address does not answer. Your measurements, change log, settings and Google key are kept, and activating the plugin again picks up where it left off.
+
+= What does deleting the plugin remove? =
+
+Deleting the plugin removes its settings, its scheduled tasks and its tasks in Action Scheduler, and the Google key and the secret used for the measuring address, whatever "Keep data when the plugin is deleted" says. Unless that box is ticked, it also removes every measurement and the change log. With the box ticked, the measurements and the change log are kept in the database.
+
 = Visitors' browsers can't reach the measurement address (…) =
 
 The header says visitors' browsers could not reach the address the plugin measures with, and shows the HTTP status or error in brackets. A security plugin or firewall may be blocking the REST API for logged-out visitors. Allow POST requests to the address the header shows, which ends in /wp-json/performant-vitals/v1/collect. Then press Test on the Core Web Vitals screen.
 
 = No visit has been measured since … =
 
-The header says no visit has been measured for a day or more. Open a public page while logged out and look for `perfvitals-config` in its source. If it isn't there, clear your page cache. Then press Test. Logged-in staff are never measured, so your own visits will not count.
+The header says no visit has been measured for a day or more. Open a public page while logged out and look for `perfvitals-config` in its source. If it isn't there, clear your page cache. Then press Test. Logged-in users who can edit posts are never measured, so your own visits will not count.
 
 = Measuring is paused until midnight =
 
-This site had more visits today than the plugin measures in a day, so it stops measuring until midnight. The share of visits measured lowers itself the next day. There is nothing to do.
+This site had more visits today than the plugin is set to measure in a day: twice its daily target of 5,000 visits by default, so it stops measuring until midnight. The share of visits measured lowers itself the next day. There is nothing to do. A site can change the target with the `perfvitals_daily_target` filter.
 
 = Not enough visits yet (n of 20) =
 
@@ -59,7 +72,7 @@ A figure is shown only from 20 visits, so that one visit cannot stand for a whol
 
 = My optimisation plugin delays JavaScript until the visitor interacts =
 
-Visits without an interaction are not measured, because the measuring script has not run yet. Exclude the `vitals.js` script (its handle is `perfvitals-js`) from that delay. With page caching and JavaScript combining (LiteSpeed Cache, for example), the measuring script then works from cached pages. Clear the cache once after you switch measuring on.
+Visits without an interaction are not measured, because the measuring script has not run yet. Exclude the `vitals.js` script (its handle is `perfvitals`) from that delay. With page caching and JavaScript combining (LiteSpeed Cache, for example), the measuring script then works from cached pages. Clear the cache once after you switch measuring on.
 
 = Does it set cookies or store anything about visitors? =
 
@@ -74,6 +87,7 @@ Google counts Chrome users over 28 days. This site counts every browser that can
 The header shows this in red when Google refused the saved key on its last call. Copy the whole key; switch on the Chrome UX Report API in that Google Cloud project; if the key is restricted, allow this server.
 
 = Does it work with my cookie consent tool? =
+
 The plugin reads no consent tool. Tick "Wait for the visitor's consent before sending" on the Overview, then run this on pages whose visitor agreed:
 
 `window.perfvitalsConsent = true;`
@@ -95,21 +109,20 @@ The daily tidy-up is a scheduled task. Check that scheduled tasks run on this si
 == Changelog ==
 
 = 0.1.0 =
-* The Pages tab: a Chart row action opens one page's 90-day charts.
-* Wait for consent: a checkbox under the switch; measuring on a page starts only once `window.perfvitalsConsent = true` is set. The privacy text says so.
-* In development.
-* Download CSV on the Pages and Templates tabs: the rows of the chosen period and device, with the columns of `wp performant-vitals list`.
-* Uninstall also removes the plugin's group from Action Scheduler's tables, with its finished and canceled runs and their log lines; other plugins' runs are untouched.
-* Privacy: Settings → Privacy → Policy Guide gets suggested policy text for the plugin: that it measures loading times anonymously, and, once a Google key is saved, what Google receives.
-* WP-CLI: `wp performant-vitals status`, `wp performant-vitals measuring <on|off>`, `wp performant-vitals list` (pages or templates, table, JSON or CSV) and `wp performant-vitals changes [--days=<n>] [--format=<table|json|csv>]` (the change log, newest day first, with each day's result; `happened` is UTC; 90 days by default, 1 to 400), with exit codes 0, 1 (a table is missing) and 2 (a wrong argument).
-* WP-CLI: `wp performant-vitals cleanup --network` removes the plugin's data from every site of a multisite network; the plugin then stays dormant (every other command exits 1) until it is activated again.
+* First release. Measures LCP, INP and CLS in visitors' browsers, for the site, each template and each page, for all devices or phones and desktops, over the last 7 or 28 days against the period before.
+* Off until you switch it on: "Measure real visitors" on Tools → Core Web Vitals → Overview. Nothing is measured before that.
+* Overview: a 90-day timeline for each metric, with the good and poor limits and a mark on each day with a change; Window and Device filters; one card per metric for the whole site.
+* Pages tab: the 1,000 most visited pages, 50 a page, with template and rating filters, two orders, each page's name and link, View page, Test in PageSpeed Insights, and a Chart of the last 90 days for each page.
+* Templates tab: the same figures grouped by template, which reach a figure sooner for small pages.
+* Download CSV on the Pages and Templates tabs: the rows of the chosen period and device, as a file.
+* Wait for consent: a checkbox under the switch; a page sends its figures only once the page sets `window.perfvitalsConsent = true`, as described in the FAQ.
+* Changes tab: change days, newest first, each with its figures before and after and a comparison; add or delete your own dated notes, up to 90 days back.
+* The change log records plugin, theme and WordPress updates, activations, deactivations and theme switches from activation on. Nothing is sent off the site for it; changes found by the daily check are marked as found on that date. The daily job keeps 400 days and 2,000 rows.
+* Google tab: Google's Chrome UX Report figures for the site with your own free key, for phones and desktop, 25 weekly periods; Refresh, "Ask Google about this page" on the Pages tab, and `wp performant-vitals google refresh`.
+* Status header: a message when something needs attention (the measuring address, no visits, the midnight pause, the daily tidy-up, a refused Google key), each explained in the FAQ.
 * Copy diagnostics at the foot of the screen, and the plugin's section in Site Health → Info: settings, counts, jobs and the latest log lines, never the Google key.
-* Tools → Core Web Vitals → Changes: change days, newest first, each with its rows, a before-and-after comparison, and a form to add or delete your own dated notes.
-* Tools → Core Web Vitals → Overview: a 90-day timeline, one small chart each for LCP, INP and CLS, with the good and poor lines and a mark on each day with a change.
-* Tools → Core Web Vitals: the "Measure real visitors" switch with a Test of the measurement address, and a "Keep data when the plugin is deleted" box.
-* The change log: notes you add with a date (up to 90 days back) are kept in their own table, and the daily job trims it to 2,000 rows and 400 days.
-* The change log records plugin, theme and WordPress updates, activations, deactivations and theme switches, from activation on, with no request to anything outside the site; changes found by the daily check are marked as found on that date.
-* The Pages tab: the 1,000 most visited pages, 50 a page, with template and rating filters, two orders, each page's name and link, and View page and Test in PageSpeed Insights.
-* The readme's FAQ quotes each status-header message verbatim, with its fix: the measurement address, no visits, the midnight pause, the daily tidy-up; and explains delayed JavaScript and what is stored about visitors.
-* The Google tab: Google's Chrome UX Report figures for the site with your own free key, phones and desktop, 25 weekly periods; Refresh, "Ask Google about this page" on the Pages tab, and `wp performant-vitals google refresh`.
-* The Overview tab: Window and Device filters and one card per metric for the whole site, with the rating, the share of good, average and poor visits and the previous figure.
+* WP-CLI: `wp performant-vitals status`, `measuring <on|off>`, `list` (pages or templates, as a table, JSON or CSV), `changes` (the change log, 1 to 400 days) and `google refresh`.
+* WP-CLI: `wp performant-vitals cleanup --network` removes the plugin's data from every site of a multisite network; the plugin then stays dormant until it is activated again.
+* Privacy: Settings → Privacy → Policy Guide gets suggested policy text: that the site measures loading times without identifying visitors and, once a Google key is saved, what Google receives.
+* "Keep data when the plugin is deleted" box: keeps the measurements and the change log when the plugin is deleted.
+* Uninstall also removes the plugin's group from Action Scheduler, with its tasks and their history; other plugins' tasks are untouched.
