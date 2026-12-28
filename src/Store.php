@@ -139,7 +139,7 @@ final class Store {
 		}
 
 		$suppress = $wpdb->suppress_errors( true );
-		$rows     = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders, WordPress.DB.DirectDatabaseQuery -- Names come from fixed lists; every value is a placeholder.
+		$rows     = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Names come from fixed lists; every value is a placeholder.
 		$wpdb->suppress_errors( $suppress );
 
 		$ints = array_merge( array( 'views' ), Lifecycle::counter_columns() );
@@ -195,7 +195,7 @@ final class Store {
 	public static function day_to_fold( string $before_day, int $max_keys ): ?string {
 		global $wpdb;
 		$table = Lifecycle::table( 'daily' );
-		$day   = self::read( $wpdb->prepare( "SELECT day FROM {$table} WHERE day < %s AND page_key <> 'other' GROUP BY day HAVING COUNT(DISTINCT page_key) > %d ORDER BY day LIMIT 1", $before_day, $max_keys ), 'var' ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery -- The name is ours.
+		$day   = self::read( fn () => $wpdb->get_var( $wpdb->prepare( "SELECT day FROM {$table} WHERE day < %s AND page_key <> 'other' GROUP BY day HAVING COUNT(DISTINCT page_key) > %d ORDER BY day LIMIT 1", $before_day, $max_keys ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- The name is ours.
 		return is_string( $day ) ? $day : null;
 	}
 
@@ -218,7 +218,7 @@ final class Store {
 			return $deadline > 0;
 		}
 		$table = Lifecycle::table( 'daily' );
-		$keys  = self::read( $wpdb->prepare( "SELECT page_key FROM {$table} WHERE day = %s AND page_key <> 'other' GROUP BY page_key ORDER BY SUM(views) DESC, page_key ASC LIMIT %d, %d", $day, $max_keys, self::FOLD_BATCH + 1 ), 'col' ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery -- The name is ours.
+		$keys  = self::read( fn () => $wpdb->get_col( $wpdb->prepare( "SELECT page_key FROM {$table} WHERE day = %s AND page_key <> 'other' GROUP BY page_key ORDER BY SUM(views) DESC, page_key ASC LIMIT %d, %d", $day, $max_keys, self::FOLD_BATCH + 1 ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- The name is ours.
 		$more  = count( $keys ) > self::FOLD_BATCH;
 		$keys  = array_slice( $keys, 0, self::FOLD_BATCH );
 		if ( array() === $keys ) {
@@ -239,8 +239,8 @@ final class Store {
 
 		$suppress = $wpdb->suppress_errors( true );
 		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$read = $wpdb->query( $wpdb->prepare( $fold, $fold_args ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery
-		$gone = false === $read ? false : $wpdb->query( $wpdb->prepare( $delete, $delete_args ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery
+		$read = $wpdb->query( $wpdb->prepare( $fold, $fold_args ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $fold is built from fixed column lists; every value is a placeholder.
+		$gone = false === $read ? false : $wpdb->query( $wpdb->prepare( $delete, $delete_args ) ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $delete is built from fixed column lists; every value is a placeholder.
 		if ( false === $gone ) {
 			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->suppress_errors( $suppress );
@@ -266,8 +266,8 @@ final class Store {
 		if ( ! self::valid_day( $day ) ) {
 			return 0;
 		}
-		$sql           = $wpdb->prepare( 'DELETE FROM %i WHERE day < %s LIMIT %d', Lifecycle::table( 'daily' ), $day, $limit );
-		self::$changed = (int) self::read( $sql, 'query' );
+		$table         = Lifecycle::table( 'daily' );
+		self::$changed = (int) self::read( fn () => $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE day < %s LIMIT %d', $table, $day, $limit ) ) ); // phpcs:ignore WordPress.DB
 		return self::$changed;
 	}
 
@@ -276,7 +276,7 @@ final class Store {
 	 */
 	public static function count_rows(): int {
 		global $wpdb;
-		return (int) self::read( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Lifecycle::table( 'daily' ) ), 'var' );
+		return (int) self::read( fn () => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Lifecycle::table( 'daily' ) ) ) ); // phpcs:ignore WordPress.DB
 	}
 
 	/**
@@ -285,7 +285,7 @@ final class Store {
 	public static function has_rows(): bool {
 		global $wpdb;
 		try {
-			return null !== self::read( $wpdb->prepare( 'SELECT 1 FROM %i LIMIT 1', Lifecycle::table( 'daily' ) ), 'var' );
+			return null !== self::read( fn () => $wpdb->get_var( $wpdb->prepare( 'SELECT 1 FROM %i LIMIT 1', Lifecycle::table( 'daily' ) ) ) ); // phpcs:ignore WordPress.DB
 		} catch ( \RuntimeException $e ) {
 			return false;
 		}
@@ -301,35 +301,29 @@ final class Store {
 		global $wpdb;
 		self::$changed = 0;
 		$table         = Lifecycle::table( 'daily' );
-		$oldest        = self::read( $wpdb->prepare( 'SELECT MIN(day) FROM %i', $table ), 'var' );
+		$oldest        = self::read( fn () => $wpdb->get_var( $wpdb->prepare( 'SELECT MIN(day) FROM %i', $table ) ) ); // phpcs:ignore WordPress.DB
 		if ( ! is_string( $oldest ) ) {
 			return 0;
 		}
-		$sql           = $wpdb->prepare( 'DELETE FROM %i WHERE day = %s LIMIT %d', $table, $oldest, $limit );
-		self::$changed = (int) self::read( $sql, 'query' );
+		self::$changed = (int) self::read( fn () => $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE day = %s LIMIT %d', $table, $oldest, $limit ) ) ); // phpcs:ignore WordPress.DB
 		return self::$changed;
 	}
 
 	/**
 	 * Run one prepared statement with errors kept out of debug.log; a failure throws (SPEC F8).
 	 *
-	 * @param string $sql  The prepared statement.
-	 * @param string $mode var, col or query.
+	 * The statement is passed as a closure so each call site builds its prepared SQL inline.
+	 *
+	 * @param callable $query Runs the statement and returns its result.
 	 * @return mixed
 	 * @throws \RuntimeException When the statement fails.
 	 */
-	private static function read( string $sql, string $mode ) {
+	private static function read( callable $query ) {
 		global $wpdb;
 		$suppress         = $wpdb->suppress_errors( true );
 		$wpdb->last_error = ''; // phpcs:ignore WordPress.DB
-		if ( 'col' === $mode ) {
-			$result = $wpdb->get_col( $sql ); // phpcs:ignore WordPress.DB
-		} elseif ( 'var' === $mode ) {
-			$result = $wpdb->get_var( $sql ); // phpcs:ignore WordPress.DB
-		} else {
-			$result = $wpdb->query( $sql ); // phpcs:ignore WordPress.DB
-		}
-		$error = (string) ( get_object_vars( $wpdb )['last_error'] ?? '' );
+		$result           = $query();
+		$error            = (string) ( get_object_vars( $wpdb )['last_error'] ?? '' );
 		$wpdb->suppress_errors( $suppress );
 		if ( '' !== $error || false === $result ) {
 			throw new \RuntimeException( 'A measurements query failed: ' . esc_html( $error ) );

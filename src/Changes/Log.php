@@ -164,7 +164,7 @@ final class Log {
 	 */
 	public static function get( int $id ): ?array {
 		global $wpdb;
-		$rows = self::rows( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', Lifecycle::table( 'changes' ), $id ) ); // phpcs:ignore WordPress.DB
+		$rows = self::rows( fn () => $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', Lifecycle::table( 'changes' ), $id ), ARRAY_A ) ); // phpcs:ignore WordPress.DB
 		return $rows[0] ?? null;
 	}
 
@@ -178,14 +178,19 @@ final class Log {
 	public static function days( int $page, int $per_page = 20 ): array {
 		global $wpdb;
 		$table = Lifecycle::table( 'changes' );
-		$sql   = $wpdb->prepare(
-			'SELECT c.* FROM %i c JOIN ( SELECT DISTINCT day FROM %i ORDER BY day DESC LIMIT %d OFFSET %d ) d ON c.day = d.day ORDER BY c.day DESC, c.happened, c.id', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders
-			$table,
-			$table,
-			max( 1, $per_page ),
-			max( 0, $page - 1 ) * max( 1, $per_page )
+		$rows  = self::rows(
+			fn () => $wpdb->get_results( // phpcs:ignore WordPress.DB
+				$wpdb->prepare(
+					'SELECT c.* FROM %i c JOIN ( SELECT DISTINCT day FROM %i ORDER BY day DESC LIMIT %d OFFSET %d ) d ON c.day = d.day ORDER BY c.day DESC, c.happened, c.id', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders
+					$table,
+					$table,
+					max( 1, $per_page ),
+					max( 0, $page - 1 ) * max( 1, $per_page )
+				),
+				ARRAY_A
+			)
 		);
-		return self::group( self::rows( $sql ) );
+		return self::group( $rows );
 	}
 
 	/**
@@ -219,8 +224,7 @@ final class Log {
 	 */
 	public static function between( string $from_day, string $to_day ): array {
 		global $wpdb;
-		$sql = $wpdb->prepare( 'SELECT * FROM %i WHERE day BETWEEN %s AND %s ORDER BY day DESC, happened, id', Lifecycle::table( 'changes' ), $from_day, $to_day ); // phpcs:ignore WordPress.DB
-		return self::group( self::rows( $sql ) );
+		return self::group( self::rows( fn () => $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE day BETWEEN %s AND %s ORDER BY day DESC, happened, id', Lifecycle::table( 'changes' ), $from_day, $to_day ), ARRAY_A ) ) ); // phpcs:ignore WordPress.DB
 	}
 
 	/**
@@ -232,7 +236,7 @@ final class Log {
 	 */
 	public static function rows_between( string $from_day, string $to_day ): array {
 		global $wpdb;
-		return self::rows( $wpdb->prepare( 'SELECT * FROM ' . Lifecycle::table( 'changes' ) . ' WHERE day BETWEEN %s AND %s ORDER BY happened, id', $from_day, $to_day ) ); // phpcs:ignore WordPress.DB
+		return self::rows( fn () => $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE day BETWEEN %s AND %s ORDER BY happened, id', Lifecycle::table( 'changes' ), $from_day, $to_day ), ARRAY_A ) ); // phpcs:ignore WordPress.DB
 	}
 
 	/**
@@ -244,36 +248,38 @@ final class Log {
 	 */
 	public static function trim( float $deadline ): bool {
 		global $wpdb;
-		$table = Lifecycle::table( 'changes' );
+		$table  = Lifecycle::table( 'changes' );
+		$cutoff = ( new \DateTimeImmutable( 'today', wp_timezone() ) )->modify( '-' . self::MAX_DAYS . ' days' )->format( 'Y-m-d' );
 		do {
-			$old = self::statement( $wpdb->prepare( 'DELETE FROM %i WHERE day < %s LIMIT %d', $table, ( new \DateTimeImmutable( 'today', wp_timezone() ) )->modify( '-' . self::MAX_DAYS . ' days' )->format( 'Y-m-d' ), self::DELETE_BATCH ) ); // phpcs:ignore WordPress.DB
+			$old = self::statement( fn () => $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE day < %s LIMIT %d', $table, $cutoff, self::DELETE_BATCH ) ) ); // phpcs:ignore WordPress.DB
 		} while ( $old >= self::DELETE_BATCH && microtime( true ) < $deadline );
 		if ( $old >= self::DELETE_BATCH ) {
 			return true;
 		}
 
-		$extra = (int) self::statement( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ), true ) - self::MAX_ROWS; // phpcs:ignore WordPress.DB
+		$extra = (int) self::statement( fn () => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) ) ) - self::MAX_ROWS; // phpcs:ignore WordPress.DB
 		if ( $extra <= 0 ) {
 			return false;
 		}
 		$batch = min( $extra, self::DELETE_BATCH );
-		self::statement( $wpdb->prepare( 'DELETE FROM %i ORDER BY happened, id LIMIT %d', $table, $batch ) ); // phpcs:ignore WordPress.DB
+		self::statement( fn () => $wpdb->query( $wpdb->prepare( 'DELETE FROM %i ORDER BY happened, id LIMIT %d', $table, $batch ) ) ); // phpcs:ignore WordPress.DB
 		return $extra > $batch;
 	}
 
 	/**
 	 * Run a statement; a failure throws so the job records it (CORE C5).
 	 *
-	 * @param string $sql    Prepared SQL.
-	 * @param bool   $scalar Whether to read one value.
+	 * The statement is passed as a closure so each call site builds its prepared SQL inline.
+	 *
+	 * @param callable $query Runs the statement and returns its result.
 	 * @return mixed
 	 * @throws \RuntimeException When it fails.
 	 */
-	private static function statement( string $sql, bool $scalar = false ) {
+	private static function statement( callable $query ) {
 		global $wpdb;
 		$suppress         = $wpdb->suppress_errors( true );
 		$wpdb->last_error = ''; // phpcs:ignore WordPress.DB
-		$result           = $scalar ? $wpdb->get_var( $sql ) : $wpdb->query( $sql ); // phpcs:ignore WordPress.DB
+		$result           = $query();
 		$error            = (string) ( get_object_vars( $wpdb )['last_error'] ?? '' );
 		$wpdb->suppress_errors( $suppress );
 		if ( '' !== $error || false === $result ) {
@@ -285,13 +291,13 @@ final class Log {
 	/**
 	 * Read rows; a missing table gives none.
 	 *
-	 * @param string $sql Prepared SQL.
+	 * @param callable $query Runs the query and returns its rows.
 	 * @return array<int,array<string,mixed>>
 	 */
-	private static function rows( string $sql ): array {
+	private static function rows( callable $query ): array {
 		global $wpdb;
 		$suppress = $wpdb->suppress_errors( true );
-		$rows     = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB
+		$rows     = $query();
 		$wpdb->suppress_errors( $suppress );
 		return is_array( $rows ) ? $rows : array();
 	}
