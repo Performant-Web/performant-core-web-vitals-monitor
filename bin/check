@@ -345,7 +345,7 @@ check_plugin_check() {
 		trap "w plugin deactivate plugin-check performant-core-web-vitals-monitor-dist $net --quiet 2>/dev/null; rm -rf $D; w plugin activate performant-core-web-vitals-monitor $net --quiet" EXIT
 		w plugin deactivate performant-core-web-vitals-monitor $net --quiet
 		w plugin activate plugin-check performant-core-web-vitals-monitor-dist $net --quiet
-		w plugin check performant-core-web-vitals-monitor-dist --slug=performant-core-web-vitals-monitor --format=json --require=$P/plugin-check/cli.php > /tmp/perfcron-plugin-check.txt || true
+		w plugin check performant-core-web-vitals-monitor-dist --slug=performant-core-web-vitals-monitor --categories=accessibility,general,performance,plugin_repo,security --format=json --require=$P/plugin-check/cli.php > /tmp/perfcron-plugin-check.txt || true
 		node .github/scripts/plugin-check.mjs /tmp/perfcron-plugin-check.txt'
 	line="$(grep -m1 '^plugin check:' "$LOGS/plugin-check.log" || tail -n1 "$LOGS/plugin-check.log")"
 	line="${line#plugin check: }"
