@@ -42,7 +42,7 @@ Follow the factory's [`RISK.md`](https://github.com/Performant-Web/factory/blob/
 - Never measure anyone before the owner switches measuring on (§6.1).
 - Never call a change the cause (§6.2).
 - Never store or send anything that identifies a visitor (§6.3).
-- Never send measurements anywhere but the site itself (§6.4).
+- Never send measurements anywhere but the site itself (§6.4), except the owner's own weekly summary email, and only once the owner switches it on (v0.3).
 - Never contact anything before the owner asks (§6.5).
 - Never show the Google key, or send it anywhere but Google (§6.6).
 - Never show a figure from too few visits (§6.7).

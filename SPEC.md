@@ -73,15 +73,16 @@ Plugins that measure real visitors on the site itself, as this one does (all sma
 | Desktop, mobile or both | v0.1: all devices, phones, desktop | F4 |
 | Score history per page and a daily site trend | v0.1: 90 days of daily figures; the timeline is site-wide. A chart per page: later | F4, F6 |
 | Snapshots with comments, and comparing two snapshots | v0.1 in another form: every change day gets a before-and-after automatically, and the owner can add a dated note | F5, F6 |
-| Scheduled rechecks (daily, weekly, twice a month, monthly) | v0.1 for our own measurement, which is continuous. Google's figures refresh when the owner presses Refresh; on a schedule: later | F3, F7 |
+| Scheduled rechecks (daily, weekly, twice a month, monthly) | v0.1 for our own measurement, which is continuous. Google's figures refresh when the owner presses Refresh. A weekly refresh of the site's figures, off until the owner switches it on: **v0.3** (§7). Every page on a schedule: not doing (Google's quota and a key call per page) | F3, F7 |
 | "Check key" button; daily quota handling; API error log | v0.1: the key is checked when saved; Google's answers are shown and logged | F7 |
 | Lab reports: Lighthouse scores in five categories, audits with estimated savings, lab metrics, screenshots and filmstrips | not doing: a lab test is a different job. Each page row links to Google's PageSpeed Insights for that page | §7 |
 | Custom URLs by hand, CSV or sitemap, other sites included | not doing: this plugin measures the site it is installed on | §7 |
-| Delete reports, or delete everything | later: a button to clear measurements. v0.1 removes data on uninstall (§14) | §14 |
+| Delete reports, or delete everything | **v0.3:** a button to clear measurements; the change log, notes, Google figures and settings stay (§7). v0.1 removes data on uninstall (§14) | §7, §14 |
 | Translations | v0.1: every string translatable | §11 |
 | *Rayetun Site Monitor:* a measuring script under 4 KB with no cookies | v0.1: 4,096 bytes gzipped at most, no cookie, no browser storage | F1, §10 |
-| *Rayetun:* FCP and TTFB; the LCP element; *Total CrUX:* diagnostics per visit | later: v0.1 measures the three Core Web Vitals and keeps counts only, so it has no per-visit detail | §7 |
-| *Rayetun, Mudrava, Core Web Vitals RUM:* email summaries and alerts; webhooks | later: the screen shows everything an email would | §7 |
+| *Rayetun:* FCP and TTFB | **v0.3** (§7), with a migration (§14) | §7, §14 |
+| *Rayetun:* the LCP element; *Total CrUX:* diagnostics per visit | not doing: each needs a record per visit, which Must never 3 rules out; v0.1 keeps counts only | §6, §7 |
+| *Rayetun, Mudrava, Core Web Vitals RUM:* email summaries and alerts; webhooks | **v0.3:** a weekly summary email to the site's admin address, off until the owner switches it on; alerts are an option of that email. Webhooks: Pro candidate | §6, §7 |
 | *Rayetun, Mudrava, Core Web Vitals RUM:* CSV export | v0.1 from WP-CLI (`--format=csv`); a button on the screen: later | F8 |
 | *Rayetun:* dashboard widget and posts-list column | not doing: nothing is added outside the plugin's own screen | §9 |
 | *Rayetun:* bot filtering and URL skip rules; *Mudrava:* excluding roles | v0.1: known bots and automated browsers are skipped, staff are never measured, and a filter skips pages | F1 |
@@ -110,8 +111,8 @@ On top of STANDARDS §1. Checked against §4: rule 1 differs from one small comp
 1. **Measure anyone before the owner switches measuring on.** After activation and until that switch, front-end pages carry no script, tag or markup of ours and cost no query of ours (front-end test with default settings).
 2. **Call a change the cause.** Every comparison says what was measured before and after a change, and names the other changes in the same two weeks. No string in the plugin or readme contains "caused", "because of", "culprit", "blame", "responsible" or "slowed by" (strings test).
 3. **Store or send anything that identifies a visitor.** No cookie, no `localStorage`, `sessionStorage` or IndexedDB entry, no identifier of any kind. The plugin's PHP never reads the visitor's IP address, user agent, referrer or cookies, and the message a browser sends holds no URL, no query string and no time. A visit adds 1 to a few counters and leaves no row of its own (schema test, source scan, browser-storage test).
-4. **Send measurements anywhere but the site itself.** The script posts only to the site's own address. No visitor's browser contacts another host because of this plugin, and there is no export to an analytics service (request-log test).
-5. **Contact anything before the owner asks.** Activation makes no request. The only outside host the site ever contacts is `chromeuxreport.googleapis.com`, and only when the owner saves a key, presses Refresh or "Ask Google about this page", or runs the matching WP-CLI command (outbound-request test, STANDARDS N4). What is sent is the key, the site's address or one public URL, a device class and metric names: nothing about visitors.
+4. **Send measurements anywhere but the site itself.** The script posts only to the site's own address. No visitor's browser contacts another host because of this plugin, and there is no export to an analytics service (request-log test). One exception, from v0.3: the owner's own weekly summary email goes to the site's admin address, and only once the owner switches it on. It holds the site's figures and address, never visitor data.
+5. **Contact anything before the owner asks.** Activation makes no request. The only outside hosts the site ever contacts are `chromeuxreport.googleapis.com` and, from v0.3, the site's own mail server for the summary email. Google is contacted only when the owner saves a key, presses Refresh or "Ask Google about this page", runs the matching WP-CLI command, or switches on the v0.3 weekly refresh of the site's figures, which then runs on the owner's schedule. The mail goes only once the owner switches the summary on (outbound-request test, STANDARDS N4). What is sent is the key, the site's address or one public URL, a device class and metric names: nothing about visitors.
 6. **Show the Google key, or send it anywhere but Google.** The host is a constant. The key is never printed, logged, exported or put in Copy diagnostics.
 7. **Show a figure from too few visits.** A 75th percentile is shown only from 20 or more samples of that metric. Below that the screen says "Not enough visits yet (n of 20)": no number, no colour, no "got worse".
 8. **Do unbounded work** (STANDARDS N8). One database write per stored sample; the share of visits measured lowers itself on busy sites and measuring pauses for the day at a ceiling (F3); both tables have row caps (§9).
@@ -134,11 +135,11 @@ The plugin does the whole job for one site: which pages are slow for real visito
 **Not doing (v1), and why:**
 - **Lab tests** (Lighthouse scores, audits, screenshots): a different job, done by the plugin in §4 and by Google's own tool. Each page row links to PageSpeed Insights.
 - **Fixing pages** (lazy loading, deferring scripts, caching): Must never 10.
-- **Other metrics (TTFB, FCP) and the element behind a slow LCP or INP:** later. The three Core Web Vitals come first, and element detail needs a record per visit, which v0.1 does not keep.
+- **Other metrics (TTFB, FCP):** v0.3 (below). **The element behind a slow LCP:** not doing; it needs a record per visit, which Must never 3 rules out. **The element behind a slow INP:** later. The three Core Web Vitals come first, and element detail needs a record per visit, which v0.1 does not keep.
 - **Breakdowns by country, browser or connection:** they need detail per visit (Must never 3).
-- **Emails, alerts and webhooks:** later, and off until switched on when they come. The screen shows the same information.
-- **Refreshing Google's figures on a schedule, and for every page:** later. v0.1 asks Google when the owner presses a button.
-- **A button to clear measurements:** later. The filter `perfvitals_measure_page` lets a site skip pages in v0.1. (The chart per page, the CSV button and the consent setting are in the v0.2 scope below, and ship in the 0.1.0 build.)
+- **Emails and alerts:** v0.3 (below), off until the owner switches them on. **Webhooks:** Pro candidate; not in the free plugin. The screen shows the same information.
+- **Refreshing Google's figures on a schedule:** the site's figures weekly is v0.3 (below), off until the owner switches it on. **For every page on a schedule:** not doing; the per-page key calls and Google's quota of 150 requests a minute make it impractical. v0.1 asks Google when the owner presses a button.
+- **A button to clear measurements:** v0.3 (below). The filter `perfvitals_measure_page` lets a site skip pages in v0.1. (The chart per page, the CSV button and the consent setting are in the v0.2 scope below, and ship in the 0.1.0 build.)
 - **Dashboard widget, posts-list column, admin-bar item:** nothing is added outside the plugin's own screen.
 - **Other sites and custom URL lists:** the plugin measures the site it runs on.
 - **Soft navigations in single-page themes, and AMP pages:** not measured.
@@ -150,6 +151,17 @@ The plugin does the whole job for one site: which pages are slow for real visito
 | **v0.2** A chart per page: 90 days of the page's p75 for each metric, with the change days marked | yes (F9) |
 | **v0.2** A "Download CSV" button on the Pages and Templates tabs | yes (F10) |
 | **v0.2** A "Wait for consent" setting, so that the script sends only after the page says the visitor agreed | yes (F11) |
+
+**Scope of v0.3** (decided on issue #188, 2026-12-30: the recommended answer to each of the four items stands; built after v0.2 as `priority:3` banked work). Each line is marked **v0.3**. Its flow is written when the planner files the build issue, as F9 to F11 were.
+
+| Capability | In v0.3 |
+| --- | --- |
+| **v0.3** Time to first byte and First Contentful Paint, for the site, each template and each page, shown as the three Core Web Vitals are | yes; needs the migration in §14, and the script is checked against the 4,096-byte budget first (§15, question 11) |
+| **v0.3** A button to clear measurements: it shows the row count, asks to confirm, and deletes the measurements only | yes, and `wp performant-vitals clear --yes`; the change log, notes, Google figures and settings stay |
+| **v0.3** A weekly summary email to the site's admin address, off until the owner switches it on; "got worse" alerts as an option of the same email | yes; the mail holds the site's figures and no visitor data (§6.4) |
+| **v0.3** A weekly refresh of Google's figures for the site (not for every page), off until the owner switches it on | yes; the call is the one §6.5 names, made on the owner's schedule |
+
+Not in v0.3, with the reasons in §7: the element behind a slow LCP, the LCP element of *Total CrUX*, and every page on a schedule. Webhooks are a Pro candidate.
 
 ## 8. User flows and acceptance criteria
 
@@ -673,7 +685,7 @@ Edge cases to test, each with its expected result: a site in a subdirectory (the
 ## 13. Privacy, security and outside connections
 
 - **Requests made by visitors' browsers,** only while measuring is on: one POST per measured page view to the site's own collect address. It holds the page key, the template, the signature, `p` or `d`, and up to three numbers. As with any request to the site, the web server sees the browser's IP address and user agent; the plugin does not read or store them (Must never 3). No browser contacts any other host.
-- **Requests made by the site itself,** each started by the owner (STANDARDS N4) and listed in the readme's "External services" section with what is sent and links to Google's terms and privacy policy: `chromeuxreport.googleapis.com`, when the owner saves a key, presses Refresh or "Ask Google about this page", or runs `wp performant-vitals google refresh`. Sent: the owner's key, the site's origin or one public URL, `PHONE` or `DESKTOP`, and three metric names.
+- **Requests made by the site itself,** each started by the owner (STANDARDS N4) and listed in the readme's "External services" section with what is sent and links to Google's terms and privacy policy: `chromeuxreport.googleapis.com`, when the owner saves a key, presses Refresh or "Ask Google about this page", or runs `wp performant-vitals google refresh`. Sent: the owner's key, the site's origin or one public URL, `PHONE` or `DESKTOP`, and three metric names. From v0.3, and only once the owner switches them on: the weekly refresh of the site's figures (the same call, on a schedule), and the summary email to the site's admin address through the site's own mail. The email holds the site's figures and address, no visitor data. Both are listed in the readme's "External services" section too.
 - **A link, not a request:** "Test in PageSpeed Insights" opens Google's tool in the owner's browser when pressed.
 - Nothing is ever sent to us. There is no account with us, no card and no email address anywhere in the plugin.
 - **Personal data:** none stored. The measurements are counts per day, page, template and device class; there is no row per visit, and nothing links a count to a person, a browser or a time of day. On a page with a single visit in a day, the row shows that the page was viewed once that day on a phone or a desktop, and how fast: what any page-view counter shows. The change log stores no user. No exporter or eraser is needed. `Lifecycle` registers privacy-policy text (CORE C13) that says the site may record anonymous loading times of its pages, and names Google if a key is saved.
@@ -694,6 +706,8 @@ Edge cases to test, each with its expected result: a site in a subdirectory (the
 
 **v0.2:** no schema change, so `perfvitals_db_version` stays as it is and no migration runs. The new option is read with a default and removed on uninstall (§9). Deactivation and uninstall are unchanged.
 
+**v0.3:** one migration adds the TTFB and FCP columns to the samples table. It is versioned and idempotent (CORE C12), and `perfvitals_db_version` goes up by one. The clear button and the summary email add no table or column. Their options are read with a default and removed on uninstall, as in v0.2. The clear button deletes measurements only, so it leaves the change log, notes, Google figures and settings as they are. Deactivation removes the email's and the weekly refresh's schedules with the others.
+
 ## 15. Open questions
 
 1. **The built size of `vitals.js`.** The budget is 4,096 bytes gzipped. The library's own pages give the standard build as about 2K or about 3K compressed with Brotli, depending on the version (§16), and only three of its five functions are imported. *The developer of the first F1 issue records the gzipped size in the build's size check. If it is over, they report the sizes on that issue before cutting anything.*
@@ -706,6 +720,7 @@ Edge cases to test, each with its expected result: a site in a subdirectory (the
 8. **v0.2: does the consent check fit in `vitals.js`?** F11 adds one property read to the script, a few dozen bytes. *The developer of F11 records the gzipped size against the 4,096-byte budget, as open question 1 asks of F1, and reports on the issue if it is over.*
 9. **v0.2: what a consent tool needs from the owner.** F11 gives one property, `window.perfvitalsConsent`, and names no consent tool; the readme's FAQ is to show the one-line snippet. Which tools can set a property on each page, and how, is not known from anything in this document. *Answered by the readme author from the tools' own documentation; until then the screen shows only the property.*
 10. **v0.2: which pages the Chart row action suits.** A page needs 20 samples of a metric in 7 days to draw a point, which small sites' pages may rarely reach. *Looked at with the first users' sites; until then the chart says "Not enough visits yet (n of 20)".*
+11. **v0.3: does TTFB and FCP fit in `vitals.js`?** Two more metrics add a few hundred bytes to the script. *The developer of the first v0.3 metric issue records the gzipped size against the 4,096-byte budget before the migration is written, and reports on that issue if it is over.*
 
 ## 16. Sources
 
