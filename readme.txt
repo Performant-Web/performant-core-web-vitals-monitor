@@ -1,4 +1,5 @@
 === Performant Core Web Vitals Monitor ===
+Contributors: performantweb
 Tags: core web vitals, performance, page speed, real user monitoring, inp
 Requires at least: 6.8
 Tested up to: 7.2
