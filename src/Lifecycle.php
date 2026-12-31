@@ -14,6 +14,7 @@ use Performant\CoreWebVitalsMonitor\Core\Jobs;
 use Performant\CoreWebVitalsMonitor\Crux\Saved;
 use Performant\CoreWebVitalsMonitor\Jobs\Daily;
 use Performant\CoreWebVitalsMonitor\Jobs\PauseCheck;
+use Performant\CoreWebVitalsMonitor\Jobs\Summary as SummaryJob;
 
 /**
  * Sets one site up, and removes it again on uninstall (SPEC §9, §11, §14).
@@ -68,6 +69,8 @@ final class Lifecycle {
 		'perfvitals_keep_data',
 		'perfvitals_wait_consent',
 		'perfvitals_jobs',
+		'perfvitals_summary',
+		'perfvitals_summary_worse_only',
 	);
 
 	/**
@@ -303,6 +306,9 @@ final class Lifecycle {
 		Daily::schedule();
 		if ( '1' === (string) get_option( 'perfvitals_measuring', '0' ) ) {
 			PauseCheck::schedule();
+		}
+		if ( SummaryJob::on() ) {
+			SummaryJob::schedule();
 		}
 	}
 

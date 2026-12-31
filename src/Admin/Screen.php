@@ -211,6 +211,7 @@ final class Screen {
 				<p><?php esc_html_e( 'Nothing has been measured since you switched on Wait for consent. Check that your consent tool sets `window.perfvitalsConsent = true`.', 'performant-core-web-vitals-monitor' ); ?></p>
 			<?php endif; ?>
 		</form>
+		<?php echo Overview::summary_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside. ?>
 		<?php if ( '' !== $note ) : ?>
 			<p><?php echo esc_html( $note ); ?></p>
 		<?php endif; ?>
@@ -404,11 +405,21 @@ final class Screen {
 	}
 
 	/**
-	 * The Keep data box without JavaScript.
+	 * The Keep data box, or the weekly summary boxes, without JavaScript. Each form saves only its own boxes.
 	 */
 	public static function post_settings(): void {
 		self::guard( 'perfvitals_settings' );
-		Rest::set_keep_data( ! empty( $_POST['keep_data'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() checked the nonce.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- guard() checked the nonce.
+		if ( isset( $_POST['form'] ) && 'summary' === $_POST['form'] ) {
+			$on = ! empty( $_POST['summary'] );
+			Rest::set_summary( $on );
+			if ( $on ) { // The second box is shown only while the first is on: keep its answer otherwise.
+				Rest::set_summary_worse_only( ! empty( $_POST['summary_worse_only'] ) );
+			}
+		} else {
+			Rest::set_keep_data( ! empty( $_POST['keep_data'] ) );
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		self::back( array() );
 	}
 

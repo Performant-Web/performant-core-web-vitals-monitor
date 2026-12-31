@@ -467,6 +467,71 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Pages where it is not set send nothing', $html );
 	}
 
+	public function test_summary_checkboxes_under_the_switch() {
+		update_option( 'admin_email', 'owner@example.org' );
+		$html = Screen::switch_html();
+		$this->assertStringContainsString( 'Email me a weekly summary', $html );
+		$this->assertStringContainsString( 'Once a week, to owner@example.org:', $html );
+		$this->assertStringContainsString( 'It holds no visitor data.', $html );
+		$this->assertStringNotContainsString( 'Only when a figure got worse', $html );
+		$this->assertLessThan( strpos( $html, 'Email me a weekly summary' ), strpos( $html, 'consent before sending' ) );
+
+		update_option( 'perfvitals_summary', '1', false );
+		$html = Screen::switch_html();
+		$this->assertStringContainsString( 'Only when a figure got worse', $html );
+		$this->assertStringContainsString( 'Skip the weeks where nothing got worse.', $html );
+		$this->assertStringNotContainsString( 'could not be sent', $html );
+	}
+
+	public function test_summary_failed_line() {
+		update_option( 'perfvitals_summary', '1', false );
+		Lifecycle::update_state( array( 'summary_failed_at' => strtotime( '2026-12-28 08:00:00' ) ) );
+		$this->assertStringContainsString( 'The last summary could not be sent (', Screen::switch_html() );
+		$this->assertStringContainsString( 'Check that this site can send email.', Screen::switch_html() );
+		Lifecycle::update_state( array( 'summary_failed_at' => null ) );
+		$this->assertStringNotContainsString( 'could not be sent', Screen::switch_html() );
+	}
+
+	public function test_post_settings_saves_the_summary_and_leaves_keep_data() {
+		update_option( 'perfvitals_keep_data', '1', false );
+		$this->post_settings_with( array( 'form' => 'summary', 'summary' => '1', 'summary_worse_only' => '1' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( '1', get_option( 'perfvitals_summary' ) );
+		$this->assertSame( '1', get_option( 'perfvitals_summary_worse_only' ) );
+		$this->assertSame( '1', get_option( 'perfvitals_keep_data' ) );
+		$this->assertNotNull( \Performant\CoreWebVitalsMonitor\Core\Jobs::status( 'summary' )['scheduled'] );
+		$this->post_settings_with( array( 'form' => 'summary' ) );
+		$this->assertSame( '0', get_option( 'perfvitals_summary' ) );
+		$this->assertSame( '1', get_option( 'perfvitals_summary_worse_only' ) );
+		$this->assertNull( \Performant\CoreWebVitalsMonitor\Core\Jobs::status( 'summary' )['scheduled'] );
+		$this->assertSame( '1', get_option( 'perfvitals_keep_data' ) );
+		$this->post_settings_with( array( 'form' => 'summary', 'summary' => '1' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( '0', get_option( 'perfvitals_summary_worse_only' ) );
+	}
+
+	/**
+	 * Run the settings form as an administrator and catch the redirect.
+	 *
+	 * @param array<string,string> $post The form fields.
+	 */
+	private function post_settings_with( array $post ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_POST    = $post + array( '_wpnonce' => wp_create_nonce( 'perfvitals_settings' ) );
+		$_REQUEST = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$hook     = static function ( $location ) {
+			throw new \RuntimeException( $location ); // phpcs:ignore WordPress.Security.EscapeOutput
+		};
+		add_filter( 'wp_redirect', $hook );
+		try {
+			Screen::post_settings();
+			$this->fail( 'No redirect.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertStringContainsString( 'page=', $e->getMessage() );
+		}
+		remove_filter( 'wp_redirect', $hook );
+		$_POST    = array();
+		$_REQUEST = array();
+	}
+
 	public function test_nothing_since_consent_line() {
 		$line = 'Nothing has been measured since you switched on Wait for consent';
 		update_option( 'perfvitals_wait_consent', '1', true );

@@ -1,6 +1,6 @@
 <?php
 /**
- * The Window and Device filters and the Overview's site cards (SPEC F4).
+ * The Window and Device filters, the Overview's site cards (SPEC F4) and the weekly summary boxes (F14).
  *
  * @package Performant\CoreWebVitalsMonitor
  */
@@ -8,6 +8,7 @@
 namespace Performant\CoreWebVitalsMonitor\Admin;
 
 use Performant\CoreWebVitalsMonitor\Buckets;
+use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Stats;
 use Performant\CoreWebVitalsMonitor\Store;
 
@@ -78,6 +79,53 @@ final class Overview {
 			</select>
 			<?php echo $extra; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the caller. ?>
 			<button type="submit" class="button"><?php esc_html_e( 'Filter', 'performant-core-web-vitals-monitor' ); ?></button>
+		</form>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The weekly summary boxes under "Wait for consent" (SPEC F14), saved by the settings form.
+	 */
+	public static function summary_html(): string {
+		$on     = '1' === (string) get_option( 'perfvitals_summary', '0' );
+		$failed = (int) ( Lifecycle::state()['summary_failed_at'] ?? 0 );
+		ob_start();
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="perfvitals-summary">
+			<input type="hidden" name="action" value="perfvitals_settings">
+			<input type="hidden" name="form" value="summary">
+			<?php wp_nonce_field( 'perfvitals_settings' ); ?>
+			<p>
+				<label>
+					<input type="checkbox" name="summary" value="1" <?php checked( $on ); ?>>
+					<?php esc_html_e( 'Email me a weekly summary', 'performant-core-web-vitals-monitor' ); ?>
+				</label>
+				<br>
+				<?php
+				/* translators: %s: the site's admin email address. */
+				echo esc_html( sprintf( __( 'Once a week, to %s: this site\'s figures for the week, what got worse or better, and the changes recorded. It holds no visitor data. It goes on the first day of the week set in Settings → General.', 'performant-core-web-vitals-monitor' ), (string) get_option( 'admin_email' ) ) );
+				?>
+			</p>
+			<?php if ( $on ) : ?>
+				<p>
+					<label>
+						<input type="checkbox" name="summary_worse_only" value="1" <?php checked( '1' === (string) get_option( 'perfvitals_summary_worse_only', '0' ) ); ?>>
+						<?php esc_html_e( 'Only when a figure got worse', 'performant-core-web-vitals-monitor' ); ?>
+					</label>
+					<br>
+					<?php esc_html_e( 'Skip the weeks where nothing got worse.', 'performant-core-web-vitals-monitor' ); ?>
+				</p>
+			<?php endif; ?>
+			<?php if ( $on && $failed > 0 ) : ?>
+				<p>
+					<?php
+					/* translators: %s: the date of the failed send. */
+					echo esc_html( sprintf( __( 'The last summary could not be sent (%s). Check that this site can send email.', 'performant-core-web-vitals-monitor' ), wp_date( (string) get_option( 'date_format' ), $failed ) ) );
+					?>
+				</p>
+			<?php endif; ?>
+			<p><button type="submit" class="button"><?php esc_html_e( 'Save', 'performant-core-web-vitals-monitor' ); ?></button></p>
 		</form>
 		<?php
 		return (string) ob_get_clean();

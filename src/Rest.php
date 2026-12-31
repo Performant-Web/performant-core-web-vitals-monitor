@@ -11,6 +11,7 @@ namespace Performant\CoreWebVitalsMonitor;
 use Performant\CoreWebVitalsMonitor\Admin\Screen;
 use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Jobs\PauseCheck;
+use Performant\CoreWebVitalsMonitor\Jobs\Summary as SummaryJob;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -156,9 +157,8 @@ final class Rest {
 	 */
 	public static function settings( WP_REST_Request $request ) {
 		$params = $request->get_json_params();
-		$keys   = array( 'keep_data', 'wait_consent' );
 		$values = array();
-		foreach ( $keys as $key ) {
+		foreach ( array( 'keep_data', 'wait_consent', 'summary', 'summary_worse_only' ) as $key ) {
 			if ( is_array( $params ) && array_key_exists( $key, $params ) ) {
 				$values[ $key ] = self::flag( $params, $key );
 				if ( null === $values[ $key ] ) {
@@ -169,19 +169,47 @@ final class Rest {
 		if ( ! $values ) {
 			return self::bad_request();
 		}
-		if ( isset( $values['keep_data'] ) ) {
-			self::set_keep_data( $values['keep_data'] );
-		}
-		if ( isset( $values['wait_consent'] ) ) {
-			self::set_wait_consent( $values['wait_consent'] );
+		$setters = array(
+			'keep_data'          => array( self::class, 'set_keep_data' ),
+			'wait_consent'       => array( self::class, 'set_wait_consent' ),
+			'summary'            => array( self::class, 'set_summary' ),
+			'summary_worse_only' => array( self::class, 'set_summary_worse_only' ),
+		);
+		foreach ( $values as $key => $value ) {
+			call_user_func( $setters[ $key ], $value );
 		}
 		return new WP_REST_Response(
 			array(
-				'keep_data'    => (bool) get_option( 'perfvitals_keep_data', false ),
-				'wait_consent' => '1' === (string) get_option( 'perfvitals_wait_consent', '0' ),
+				'keep_data'          => (bool) get_option( 'perfvitals_keep_data', false ),
+				'wait_consent'       => '1' === (string) get_option( 'perfvitals_wait_consent', '0' ),
+				'summary'            => SummaryJob::on(),
+				'summary_worse_only' => '1' === (string) get_option( 'perfvitals_summary_worse_only', '0' ),
 			),
 			200
 		);
+	}
+
+	/**
+	 * The weekly summary box, shared with the no-JavaScript form: the job runs only while it is on.
+	 *
+	 * @param bool $on Whether to email the weekly summary.
+	 */
+	public static function set_summary( bool $on ): void {
+		update_option( 'perfvitals_summary', $on ? '1' : '0', false );
+		if ( $on ) {
+			SummaryJob::schedule();
+			return;
+		}
+		SummaryJob::unschedule();
+	}
+
+	/**
+	 * The "Only when a figure got worse" box, shared with the no-JavaScript form.
+	 *
+	 * @param bool $worse_only Whether to skip the weeks where nothing got worse.
+	 */
+	public static function set_summary_worse_only( bool $worse_only ): void {
+		update_option( 'perfvitals_summary_worse_only', $worse_only ? '1' : '0', false );
 	}
 
 	/**
@@ -242,14 +270,20 @@ final class Rest {
 	}
 
 	/**
-	 * A required boolean from the JSON body, or null.
+	 * A required boolean from the JSON body (true, false, 1 or 0), or null.
 	 *
 	 * @param mixed  $params The decoded body.
 	 * @param string $name   The argument.
 	 */
 	private static function flag( $params, string $name ): ?bool {
-		if ( is_array( $params ) && isset( $params[ $name ] ) && is_bool( $params[ $name ] ) ) {
+		if ( ! is_array( $params ) || ! isset( $params[ $name ] ) ) {
+			return null;
+		}
+		if ( is_bool( $params[ $name ] ) ) {
 			return $params[ $name ];
+		}
+		if ( 0 === $params[ $name ] || 1 === $params[ $name ] ) {
+			return 1 === $params[ $name ];
 		}
 		return null;
 	}

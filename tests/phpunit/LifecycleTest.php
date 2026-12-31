@@ -7,6 +7,8 @@
 
 namespace Performant\CoreWebVitalsMonitor\Tests;
 
+use Performant\CoreWebVitalsMonitor\Core\Jobs;
+use Performant\CoreWebVitalsMonitor\Jobs\Summary;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use WP_UnitTestCase;
 
@@ -85,6 +87,21 @@ class LifecycleTest extends WP_UnitTestCase {
 		Lifecycle::install();
 		$this->assertArrayNotHasKey( 'table_error', Lifecycle::state() );
 		$this->assertTrue( $this->table_exists( 'changes' ) );
+	}
+
+	public function test_activation_restores_the_summary_job_only_when_on() {
+		update_option( 'perfvitals_summary', '1', false );
+		Lifecycle::activate();
+		Lifecycle::deactivate();
+		$this->assertNull( Jobs::status( Summary::NAME )['scheduled'] );
+		Lifecycle::activate();
+		$this->assertNotNull( Jobs::status( Summary::NAME )['scheduled'] );
+
+		update_option( 'perfvitals_summary', '0', false );
+		Lifecycle::deactivate();
+		Lifecycle::activate();
+		$this->assertNull( Jobs::status( Summary::NAME )['scheduled'] );
+		delete_option( 'perfvitals_summary' );
 	}
 
 	public function test_activation_makes_no_http_request() {
