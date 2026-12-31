@@ -185,7 +185,8 @@ final class Status {
 	 * @return array{colour:string,code:string,text:string,fix:string}|null
 	 */
 	private static function no_visits( array $state, bool $measuring ): ?array {
-		$since = (int) ( $state['measuring_since'] ?? 0 );
+		// After Clear measurements (F13) the 24 hours count again from the clear.
+		$since = max( (int) ( $state['measuring_since'] ?? 0 ), (int) ( $state['cleared_at'] ?? 0 ) );
 		if ( ! $measuring || $since <= 0 || time() - $since < DAY_IN_SECONDS ) {
 			return null;
 		}

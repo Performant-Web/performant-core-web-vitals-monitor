@@ -35,6 +35,7 @@ class StatusTest extends WP_UnitTestCase {
 				'table_error'       => null,
 				'last_test'         => null,
 				'measuring_since'   => null,
+				'cleared_at'        => null,
 				'failed_job'        => null,
 				'daily_finished_at' => null,
 				'rowcap_deleted'    => null,
@@ -135,6 +136,18 @@ class StatusTest extends WP_UnitTestCase {
 	public function test_no_visits_waits_24_hours(): void {
 		$this->on( 23 );
 		$this->assertSame( 'measuring', Status::header()['code'] );
+	}
+
+	public function test_no_visits_counts_from_a_clear_and_names_its_date(): void {
+		$this->on( 72 );
+		Lifecycle::update_state( array( 'cleared_at' => time() - 2 * HOUR_IN_SECONDS ) );
+		$this->assertSame( 'measuring', Status::header()['code'] );
+
+		$cleared = time() - 25 * HOUR_IN_SECONDS;
+		Lifecycle::update_state( array( 'cleared_at' => $cleared ) );
+		$h = Status::header();
+		$this->assertSame( 'no_visits', $h['code'] );
+		$this->assertSame( 'No visit has been measured since ' . wp_date( 'Y-m-d', $cleared ) . '.', $h['text'] );
 	}
 
 	public function test_row_cap(): void {

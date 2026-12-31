@@ -209,6 +209,20 @@ class StoreTest extends WP_UnitTestCase {
 		$this->assertSame( '2026-12-04', Store::latest_day() );
 	}
 
+	public function test_clear_empties_the_table_in_two_queries_and_keeps_it() {
+		global $wpdb;
+		$table = Lifecycle::table( 'daily' );
+		for ( $n = 0; $n < 150; $n++ ) {
+			$wpdb->insert( $table, array( 'day' => self::DAY, 'page_key' => sprintf( 'k%04d', $n ), 'template' => 't', 'device' => 'phone', 'views' => 1 ) ); // phpcs:ignore WordPress.Arrays, WordPress.DB.DirectDatabaseQuery
+		}
+		$before = $wpdb->num_queries;
+		$this->assertSame( 150, Store::clear() );
+		$this->assertLessThanOrEqual( 2, $wpdb->num_queries - $before );
+		$this->assertSame( array(), $this->rows() );
+		$this->assertTrue( Lifecycle::table_exists( $table ) );
+		$this->assertSame( 0, Store::clear() );
+	}
+
 	public function test_has_rows() {
 		$this->assertFalse( Store::has_rows() );
 		Store::add_sample( self::DAY, 'home', 'front', 'phone', array( 'l' => 1 ) );
