@@ -19,6 +19,10 @@ Performant Core Web Vitals Monitor measures the three Core Web Vitals (LCP, INP 
 * The Pages and Templates tabs show each page and each template against the good and poor limits, for all devices or phones or desktops, for the last 7 or 28 days.
 * The Changes tab compares the figures before and after each day with a change, and lets you add your own dated notes.
 * Optional: Google's Chrome UX Report figures for the site and for single pages, with your own free Google key: phones and desktop, 25 weekly periods of history, replaced at each refresh.
+* Beside the Core Web Vitals, it also shows Time to First Byte (TTFB) and First Contentful Paint (FCP) for the site, each template and each page, on the timeline and in the before-and-after figures.
+* Clear measurements: a button at the foot of the screen deletes every measurement after asking once, so you can start again from nothing. The change log, your notes, Google's figures and the settings stay.
+* Optional: a weekly summary email to the site's administration address with the week's figures against the week before and the changes recorded. It is off until you switch it on.
+* Optional: Google's figures for the site can refresh themselves once a week. This is off until you tick the box on the Google tab.
 * Nothing is sent to us, and no account is needed.
 
 == Third-party code ==
@@ -27,15 +31,19 @@ The script that measures visitors bundles Google's web-vitals library, version 6
 
 == External services ==
 
-This plugin sends nothing to an outside service on its own: only when you save a Google key, press Refresh or "Ask Google about this page", or run `wp performant-vitals google refresh` does the site contact Google's Chrome UX Report API (chromeuxreport.googleapis.com). The Pages tab shows a "Test in PageSpeed Insights" link for each page. It is an ordinary link that opens in a new tab only when you click it, and the site sends nothing. When you click it, your browser opens Google's PageSpeed Insights (pagespeed.web.dev) and asks it to test that page's address.
+This plugin sends nothing to an outside service on its own: only when you save a Google key, press Refresh or "Ask Google about this page", or run `wp performant-vitals google refresh`, and once a week if you switch on "Refresh the site's figures once a week", does the site contact Google's Chrome UX Report API (chromeuxreport.googleapis.com). The weekly summary email is sent only once you switch it on, as described below. The Pages tab shows a "Test in PageSpeed Insights" link for each page. It is an ordinary link that opens in a new tab only when you click it, and the site sends nothing. When you click it, your browser opens Google's PageSpeed Insights (pagespeed.web.dev) and asks it to test that page's address.
 
 * Service: Google PageSpeed Insights, https://pagespeed.web.dev
 * Data: the page's address, sent by your browser when you click the link.
 * [Google Terms of Service](https://policies.google.com/terms), [Google Privacy Policy](https://policies.google.com/privacy)
 
 * Service: Google Chrome UX Report API, https://chromeuxreport.googleapis.com
-* Data: your API key, this site's address (scheme, host and port) or one public page's address, the device class (`PHONE` or `DESKTOP`) and three metric names. Nothing about visitors. Sent from your server, only on the four actions above.
+* Data: your API key, this site's address (scheme, host and port) or one public page's address, the device class (`PHONE` or `DESKTOP`) and three metric names. Nothing about visitors. Sent from your server, only on the four actions above and, once you switch it on, the weekly refresh.
+* If you switch on "Refresh the site's figures once a week" on the Google tab, the site makes the same request once a week: your key, this site's address, PHONE or DESKTOP, and three metric names. Single pages are only sent when you press "Ask Google about this page".
 * [Google Terms of Service](https://policies.google.com/terms), [Google APIs Terms of Service](https://developers.google.com/terms), [Google Privacy Policy](https://policies.google.com/privacy), [Chrome UX Report API documentation](https://developer.chrome.com/docs/crux/api)
+
+* Service: Weekly summary email (off until you switch it on)
+* Data: this site's figures for the week, its address and the changes recorded. Nothing about visitors. Sent once a week, only after you tick "Email me a weekly summary" on the Overview, to the site's administration email address (Settings → General), with WordPress's own mail function through whatever mail service this site already uses; nothing is sent to us.
 
 == Frequently Asked Questions ==
 
@@ -97,11 +105,23 @@ Until it runs, nothing is sent from that page.
 
 = Can I export the figures? =
 
-Yes. The Pages and Templates tabs have a Download CSV button that sends the rows of the period and device you are viewing, up to 1,000, as a file. `wp performant-vitals list --format=csv` prints the same columns.
+Yes. The Pages and Templates tabs have a Download CSV button that sends the rows of the period and device you are viewing, up to 1,000, as a file. `wp performant-vitals list --format=csv` prints the same columns. After the Core Web Vitals come six columns for TTFB and FCP: each one's p75, rating and flag.
 
-= Can I start the measurements again from nothing? =
+= How do I clear the measurements? =
 
-Yes. Press "Clear measurements…" at the foot of Tools → Core Web Vitals and confirm, or run `wp performant-vitals clear` (add `--yes` to skip the question). Every measurement row is deleted; the change log, your notes, Google's figures and the settings stay. It can't be undone.
+Press "Clear measurements…" at the foot of Tools → Core Web Vitals and confirm, or run `wp performant-vitals clear --yes` (without `--yes`, it asks first). Every measurement is deleted, so you start again from nothing; the change log, your notes, Google's figures and the settings stay. It can't be undone.
+
+= What are TTFB and FCP? =
+
+Time to First Byte (TTFB) is how long the browser waits for the first byte of the page from the server. First Contentful Paint (FCP) is when the first text or image appears. They are shown beside the Core Web Vitals, with their own good and poor limits, and don't change a page's overall rating, which stays LCP, INP and CLS. They are measured from the upgrade that added them on, so older days show "Not enough visits yet".
+
+= Can it email me when something gets worse? =
+
+Yes. On the Overview, tick "Email me a weekly summary": once a week the site's administration email address gets this site's figures for the week against the week before, and the changes recorded. Tick "Only when a figure got worse" too to skip the weeks where nothing got worse.
+
+= The last summary could not be sent (…) =
+
+The Overview says this when WordPress could not send the last weekly summary, with the date in brackets. Check that this site can send email: many hosts need a mail or SMTP plugin for WordPress's mail to be delivered. The next summary is tried on the next week's first day, and the message goes once one is sent.
 
 = Can I see a single page's figures over time? =
 

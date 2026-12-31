@@ -21,13 +21,19 @@ class ReadmeTest extends WP_UnitTestCase {
 	 */
 	public static function quoted_texts(): array {
 		return array(
-			'test_failed' => array( "Visitors' browsers can't reach the measurement address", 'src/Status.php' ),
-			'no_visits'   => array( 'No visit has been measured since', 'src/Status.php' ),
-			'paused'      => array( 'Measuring is paused until midnight', 'src/Status.php' ),
-			'daily_stale' => array( "The daily tidy-up hasn't run since", 'src/Status.php' ),
-			'not_enough'  => array( 'Not enough visits yet', 'src/Buckets.php' ),
-			'google_gone' => array( 'Google no longer accepts the key.', 'src/Status.php' ),
-			'google_diff' => array( 'Google counts Chrome users over 28 days. This site counts every browser that can report a figure.', 'src/Admin/GoogleTab.php' ),
+			'test_failed'  => array( "Visitors' browsers can't reach the measurement address", 'src/Status.php' ),
+			'no_visits'    => array( 'No visit has been measured since', 'src/Status.php' ),
+			'paused'       => array( 'Measuring is paused until midnight', 'src/Status.php' ),
+			'daily_stale'  => array( "The daily tidy-up hasn't run since", 'src/Status.php' ),
+			'not_enough'   => array( 'Not enough visits yet', 'src/Buckets.php' ),
+			'google_gone'  => array( 'Google no longer accepts the key.', 'src/Status.php' ),
+			'google_diff'  => array( 'Google counts Chrome users over 28 days. This site counts every browser that can report a figure.', 'src/Admin/GoogleTab.php' ),
+			'summary_fail' => array( 'The last summary could not be sent (', 'src/Admin/Overview.php' ),
+			'summary_box'  => array( 'Email me a weekly summary', 'src/Admin/Overview.php' ),
+			'summary_only' => array( 'Only when a figure got worse', 'src/Admin/Overview.php' ),
+			'clear_button' => array( 'Clear measurements…', 'src/Admin/Screen.php' ),
+			'crux_weekly'  => array( "Refresh the site's figures once a week", 'src/Admin/GoogleTab.php' ),
+			'ttfb_name'    => array( 'Time to First Byte (TTFB)', 'src/Admin/Overview.php' ),
 		);
 	}
 
@@ -79,5 +85,52 @@ class ReadmeTest extends WP_UnitTestCase {
 			'The links line ends with the API documentation link (issue #115).'
 		);
 		$this->assertStringNotContainsString( 'sends nothing to any outside service by itself.', $readme, 'The old sentence is no longer true.' );
+	}
+
+	/**
+	 * The v0.3 FAQ entries are there, by their titles (issue #202).
+	 */
+	public function test_faq_has_the_v03_entries(): void {
+		$readme = (string) file_get_contents( dirname( __DIR__, 2 ) . '/readme.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		foreach ( array(
+			'= The last summary could not be sent (…) =',
+			'= How do I clear the measurements? =',
+			'= What are TTFB and FCP? =',
+			'= Can it email me when something gets worse? =',
+		) as $title ) {
+			$this->assertStringContainsString( $title . "\n", $readme, "The FAQ has no entry \"$title\"." );
+		}
+		$this->assertStringContainsString( '`wp performant-vitals clear --yes`', $readme );
+		$this->assertStringContainsString( 'six', self::section( $readme, '= Can I export the figures? =', '= ' ), 'The export entry names the six new columns.' );
+	}
+
+	/**
+	 * External services names the weekly refresh and the summary email, both off until switched on (SPEC §13, issue #202).
+	 */
+	public function test_external_services_names_weekly_refresh_and_summary_email(): void {
+		$readme  = (string) file_get_contents( dirname( __DIR__, 2 ) . '/readme.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$section = self::section( $readme, "== External services ==\n", "== Frequently Asked Questions ==\n" );
+		$this->assertStringContainsString( "Refresh the site's figures once a week", $section );
+		$this->assertStringContainsString( 'Sent from your server, only on the four actions above and, once you switch it on, the weekly refresh.', $section );
+		$this->assertStringContainsString( '* Service: Weekly summary email (off until you switch it on)', $section );
+		$this->assertStringContainsString( 'administration email address', $section );
+		$this->assertStringContainsString( 'nothing is sent to us', $section );
+		$this->assertStringNotContainsString( 'only on the four actions above.', $section, 'The old sentence leaves out the weekly refresh.' );
+	}
+
+	/**
+	 * The text from $start up to the next $end after it.
+	 *
+	 * @param string $text  The readme.
+	 * @param string $start Where the part starts.
+	 * @param string $end   What ends it.
+	 */
+	private static function section( string $text, string $start, string $end ): string {
+		$from = strpos( $text, $start );
+		if ( false === $from ) {
+			return '';
+		}
+		$to = strpos( $text, $end, $from + strlen( $start ) );
+		return false === $to ? substr( $text, $from ) : substr( $text, $from, $to - $from );
 	}
 }
