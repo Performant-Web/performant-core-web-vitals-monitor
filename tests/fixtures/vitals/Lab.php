@@ -116,7 +116,7 @@ final class Lab {
 	 */
 	private static function daily_row( array $row ): array {
 		$counts = (array) ( $row['counts'] ?? array() );
-		$totals = array( 'l' => 0, 'i' => 0, 'c' => 0 ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$totals = array_fill_keys( array( 'l', 'i', 'c', 'b', 'f' ), 0 ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$values = array();
 		foreach ( Lifecycle::counter_columns() as $column ) {
 			$count = (int) ( $counts[ $column ] ?? 0 );

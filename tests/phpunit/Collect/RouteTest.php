@@ -292,4 +292,23 @@ class RouteTest extends WP_UnitTestCase {
 		$this->assertSame( 'rest_no_route', $response->get_data()['code'] );
 		$this->assertSame( array(), $this->rows() );
 	}
+
+	public function test_ttfb_and_fcp_are_counted_in_one_query() {
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		$this->post( $this->message( array( 'b' => 620, 'f' => 1600 ) ) );
+		$this->assertSame( 1, $wpdb->num_queries - $before );
+		$row = $this->rows()[0];
+		$this->assertSame( '1', (string) $row['views'] );
+		$this->assertSame( '1', (string) $row['b5'] );
+		$this->assertSame( '1', (string) $row['f3'] );
+	}
+
+	public function test_zero_ttfb_is_ignored_and_fcp_still_counted() {
+		$this->post( $this->message( array( 'b' => 0, 'f' => 1600 ) ) );
+		$row = $this->rows()[0];
+		$this->assertSame( '1', (string) $row['f3'] );
+		$this->assertSame( '0', (string) $row['b0'] );
+		$this->assertSame( '0', (string) $row['b5'] );
+	}
 }

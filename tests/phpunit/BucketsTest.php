@@ -165,4 +165,32 @@ class BucketsTest extends WP_UnitTestCase {
 			$this->assertSame( 'no figures', Buckets::format_value( $metric, null ) );
 		}
 	}
+
+	public function test_ttfb_and_fcp_buckets_and_figures() {
+		$this->assertSame( 5, Buckets::bucket( 'ttfb', 800 ) );
+		$this->assertSame( 6, Buckets::bucket( 'ttfb', 801 ) );
+		$this->assertSame( 11, Buckets::bucket( 'ttfb', 90000 ) );
+		$this->assertSame( 3, Buckets::bucket( 'fcp', 1800 ) );
+		$this->assertSame( 4, Buckets::bucket( 'fcp', 1801 ) );
+
+		$ttfb = Buckets::p75(
+			'ttfb',
+			$this->counts(
+				array(
+					4 => 15,
+					5 => 5,
+				)
+			)
+		);
+		$this->assertEqualsWithDelta( 600, $ttfb['value'], 0.001 );
+		$this->assertSame( '600 ms', Buckets::format( 'ttfb', $ttfb ) );
+		$this->assertSame( 'good', Buckets::rating( 'ttfb', $ttfb ) );
+
+		$fcp = Buckets::p75( 'fcp', $this->counts( array( 6 => 20 ) ) );
+		$this->assertEqualsWithDelta( 2875, $fcp['value'], 0.001 );
+		$this->assertSame( '2.9 s', Buckets::format( 'fcp', $fcp ) );
+		$this->assertSame( 'needs-improvement', Buckets::rating( 'fcp', $fcp ) );
+
+		$this->assertNull( Buckets::p75( 'fcp', $this->counts( array( 6 => 19 ) ) ) );
+	}
 }

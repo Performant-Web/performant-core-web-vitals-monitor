@@ -41,7 +41,7 @@ class LifecycleTest extends WP_UnitTestCase {
 
 		$this->assertTrue( $this->table_exists( 'daily' ) );
 		$this->assertTrue( $this->table_exists( 'changes' ) );
-		$this->assertSame( 1, (int) get_option( 'perfvitals_db_version' ) );
+		$this->assertSame( Lifecycle::DB_VERSION, (int) get_option( 'perfvitals_db_version' ) );
 		$this->assertSame( '0', get_option( 'perfvitals_measuring' ) );
 		$this->assertSame( 100, (int) get_option( 'perfvitals_rate' ) );
 		$this->assertSame( '', get_option( 'perfvitals_paused_day' ) );
@@ -107,7 +107,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		update_option( 'perfvitals_db_version', 0 );
 		delete_option( 'perfvitals_secret' );
 		Lifecycle::maybe_upgrade();
-		$this->assertSame( 1, (int) get_option( 'perfvitals_db_version' ) );
+		$this->assertSame( Lifecycle::DB_VERSION, (int) get_option( 'perfvitals_db_version' ) );
 		$this->assertNotFalse( get_option( 'perfvitals_secret' ) );
 
 		$before = $wpdb->num_queries;
@@ -127,5 +127,30 @@ class LifecycleTest extends WP_UnitTestCase {
 			$total += strlen( (string) get_option( 'perfvitals_' . $name ) );
 		}
 		$this->assertLessThan( 100, $total );
+	}
+
+	public function test_upgrade_from_version_one_adds_the_new_columns_and_keeps_counts() {
+		global $wpdb;
+		Lifecycle::activate();
+		$table = Lifecycle::table( 'daily' );
+		$new   = array_slice( Lifecycle::counter_columns(), 36 );
+		$this->assertCount( 24, $new );
+		// DDL commits implicitly, so the test cleans up after itself.
+		$wpdb->query( 'ALTER TABLE ' . $table . ' DROP COLUMN ' . implode( ', DROP COLUMN ', $new ) ); // phpcs:ignore WordPress.DB
+		$wpdb->query( "DELETE FROM {$table}" ); // phpcs:ignore WordPress.DB
+		$wpdb->insert( $table, array( 'day' => '2026-12-01', 'page_key' => 'k', 'template' => 't', 'device' => 'phone', 'views' => 3, 'l4' => 3 ) ); // phpcs:ignore WordPress.DB, WordPress.Arrays
+		update_option( 'perfvitals_db_version', 1 );
+
+		Lifecycle::maybe_upgrade();
+		$row = $wpdb->get_row( "SELECT * FROM {$table}", ARRAY_A ); // phpcs:ignore WordPress.DB
+		$this->assertSame( 2, (int) get_option( 'perfvitals_db_version' ) );
+		$this->assertSame( '3', (string) $row['l4'] );
+		foreach ( $new as $column ) {
+			$this->assertSame( '0', (string) $row[ $column ] );
+		}
+
+		Lifecycle::install();
+		$again = $wpdb->get_row( "SELECT * FROM {$table}", ARRAY_A ); // phpcs:ignore WordPress.DB
+		$this->assertSame( $row, $again );
 	}
 }
