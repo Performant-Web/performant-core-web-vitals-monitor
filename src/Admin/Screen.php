@@ -12,6 +12,7 @@ use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Compare;
 use Performant\CoreWebVitalsMonitor\Core\Diagnostics;
 use Performant\CoreWebVitalsMonitor\Core\Events;
+use Performant\CoreWebVitalsMonitor\Crux\Saved;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Rest;
 use Performant\CoreWebVitalsMonitor\Sampling;
@@ -405,7 +406,8 @@ final class Screen {
 	}
 
 	/**
-	 * The Keep data box, or the weekly summary boxes, without JavaScript. Each form saves only its own boxes.
+	 * The Keep data box, the weekly summary boxes or the weekly Google refresh box, without JavaScript. Each
+	 * form saves only its own boxes.
 	 */
 	public static function post_settings(): void {
 		self::guard( 'perfvitals_settings' );
@@ -416,6 +418,8 @@ final class Screen {
 			if ( $on ) { // The second box is shown only while the first is on: keep its answer otherwise.
 				Rest::set_summary_worse_only( ! empty( $_POST['summary_worse_only'] ) );
 			}
+		} elseif ( isset( $_POST['form'] ) && 'crux_weekly' === $_POST['form'] ) {
+			Rest::set_crux_weekly( ! empty( $_POST['crux_weekly'] ) && Saved::connected() );
 		} else {
 			Rest::set_keep_data( ! empty( $_POST['keep_data'] ) );
 		}

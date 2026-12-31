@@ -9,7 +9,9 @@ namespace Performant\CoreWebVitalsMonitor\Tests\Crux;
 
 use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Crux\Client;
+use Performant\CoreWebVitalsMonitor\Core\Jobs;
 use Performant\CoreWebVitalsMonitor\Crux\Saved;
+use Performant\CoreWebVitalsMonitor\Jobs\CruxWeekly;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\CruxLab;
 use WP_UnitTestCase;
@@ -97,5 +99,19 @@ class SavedTest extends WP_UnitTestCase {
 	public function test_history_without_periods_is_not_a_record(): void {
 		$this->assertNull( Saved::from_history( array( 'record' => array() ) ) );
 		$this->assertNull( Saved::from_record( array() ) );
+	}
+
+	public function test_disconnect_deletes_the_weekly_refresh_and_its_schedule(): void {
+		Jobs::use_runner( 'wp-cron' );
+		Saved::store_key( self::KEY );
+		update_option( CruxWeekly::OPTION, '1', false );
+		CruxWeekly::schedule();
+		$this->assertNotNull( Jobs::status( CruxWeekly::NAME )['scheduled'] );
+
+		Saved::disconnect();
+
+		$this->assertFalse( get_option( CruxWeekly::OPTION ) );
+		$this->assertNull( Jobs::status( CruxWeekly::NAME )['scheduled'] );
+		Jobs::use_runner( null );
 	}
 }

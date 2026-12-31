@@ -64,8 +64,16 @@ final class Status {
 		$daily  = (int) ( $state['daily_finished_at'] ?? 0 );
 		$sent   = (int) ( $state['summary_sent_at'] ?? 0 );
 		$jobs   = array();
-		foreach ( array( 'PauseCheck', 'Daily', 'Record', 'Summary' ) as $job ) {
-			$status = Core\Jobs::status( $job );
+		// Looked up by each job's name: WP-Cron's hooks match case and underscores exactly.
+		$names = array(
+			'PauseCheck' => Jobs\PauseCheck::NAME,
+			'Daily'      => Jobs\Daily::NAME,
+			'Record'     => Jobs\Record::NAME,
+			'Summary'    => Jobs\Summary::NAME,
+			'CruxWeekly' => Jobs\CruxWeekly::NAME,
+		);
+		foreach ( $names as $job => $name ) {
+			$status = Core\Jobs::status( $name );
 			$next   = null !== $status['scheduled'] ? gmdate( 'Y-m-d H:i', $status['scheduled'] ) . ' UTC' : 'none';
 			$jobs[] = $job . ': ' . $status['runner'] . ', next ' . $next;
 		}
@@ -82,6 +90,7 @@ final class Status {
 			'Daily tidy-up last finished' => $daily > 0 ? gmdate( 'Y-m-d', $daily ) : 'never',
 			'Weekly summary'              => Jobs\Summary::on() ? 'on' : 'off',
 			'Last summary sent'           => $sent > 0 ? gmdate( 'Y-m-d', $sent ) : 'never',
+			'Weekly Google refresh'       => Jobs\CruxWeekly::on() ? 'on' : 'off',
 			'Jobs'                        => implode( '; ', $jobs ),
 			'Table'                       => is_string( $state['table_error'] ?? null ) && '' !== $state['table_error'] ? $state['table_error'] : 'ok',
 		);

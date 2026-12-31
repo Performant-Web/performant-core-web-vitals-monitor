@@ -7,6 +7,7 @@
 
 namespace Performant\CoreWebVitalsMonitor\Crux;
 
+use Performant\CoreWebVitalsMonitor\Jobs\CruxWeekly;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 
 /**
@@ -113,10 +114,12 @@ final class Saved {
 	}
 
 	/**
-	 * Disconnect: forget the key, both results and Google's last answer.
+	 * Disconnect: forget the key, both results, Google's last answer and the weekly refresh.
 	 */
 	public static function disconnect(): void {
 		delete_option( self::KEY );
+		delete_option( CruxWeekly::OPTION );
+		CruxWeekly::unschedule();
 		update_option( self::FLAG, '0', true );
 		delete_option( self::ORIGIN );
 		delete_option( self::PAGES );

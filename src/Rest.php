@@ -11,6 +11,8 @@ namespace Performant\CoreWebVitalsMonitor;
 use Performant\CoreWebVitalsMonitor\Admin\Screen;
 use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Jobs\PauseCheck;
+use Performant\CoreWebVitalsMonitor\Crux\Saved;
+use Performant\CoreWebVitalsMonitor\Jobs\CruxWeekly;
 use Performant\CoreWebVitalsMonitor\Jobs\Summary as SummaryJob;
 use WP_Error;
 use WP_REST_Request;
@@ -158,7 +160,7 @@ final class Rest {
 	public static function settings( WP_REST_Request $request ) {
 		$params = $request->get_json_params();
 		$values = array();
-		foreach ( array( 'keep_data', 'wait_consent', 'summary', 'summary_worse_only' ) as $key ) {
+		foreach ( array( 'keep_data', 'wait_consent', 'summary', 'summary_worse_only', 'crux_weekly' ) as $key ) {
 			if ( is_array( $params ) && array_key_exists( $key, $params ) ) {
 				$values[ $key ] = self::flag( $params, $key );
 				if ( null === $values[ $key ] ) {
@@ -169,11 +171,15 @@ final class Rest {
 		if ( ! $values ) {
 			return self::bad_request();
 		}
+		if ( ! empty( $values['crux_weekly'] ) && ! Saved::connected() ) {
+			return new WP_Error( 'perfvitals_no_key', Crux\Routes::message( 'no_key', '' ), array( 'status' => 409 ) );
+		}
 		$setters = array(
 			'keep_data'          => array( self::class, 'set_keep_data' ),
 			'wait_consent'       => array( self::class, 'set_wait_consent' ),
 			'summary'            => array( self::class, 'set_summary' ),
 			'summary_worse_only' => array( self::class, 'set_summary_worse_only' ),
+			'crux_weekly'        => array( self::class, 'set_crux_weekly' ),
 		);
 		foreach ( $values as $key => $value ) {
 			call_user_func( $setters[ $key ], $value );
@@ -184,6 +190,7 @@ final class Rest {
 				'wait_consent'       => '1' === (string) get_option( 'perfvitals_wait_consent', '0' ),
 				'summary'            => SummaryJob::on(),
 				'summary_worse_only' => '1' === (string) get_option( 'perfvitals_summary_worse_only', '0' ),
+				'crux_weekly'        => CruxWeekly::on(),
 			),
 			200
 		);
@@ -201,6 +208,20 @@ final class Rest {
 			return;
 		}
 		SummaryJob::unschedule();
+	}
+
+	/**
+	 * The weekly Google refresh box, shared with the no-JavaScript form; the caller checks the key is saved.
+	 *
+	 * @param bool $on Whether to refresh the site's figures once a week.
+	 */
+	public static function set_crux_weekly( bool $on ): void {
+		update_option( CruxWeekly::OPTION, $on ? '1' : '0', false );
+		if ( $on ) {
+			CruxWeekly::schedule();
+			return;
+		}
+		CruxWeekly::unschedule();
 	}
 
 	/**
