@@ -2,7 +2,7 @@
  * The measuring script (SPEC F1). Bundles web-vitals 6.2.3 (Apache-2.0, https://github.com/GoogleChrome/web-vitals).
  * Writes nothing to the browser: no cookie, no storage. Sends one message per page view, when the page is first hidden.
  */
-import { onCLS, onINP, onLCP } from 'web-vitals';
+import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
 
 ( function () {
 	const tag = document.getElementById( 'perfvitals-config' );
@@ -30,6 +30,8 @@ import { onCLS, onINP, onLCP } from 'web-vitals';
 	onLCP( ( m ) => ( values.l = Math.round( m.value ) ) );
 	onINP( ( m ) => ( values.i = Math.round( m.value ) ) );
 	onCLS( ( m ) => ( values.c = Math.round( m.value * 1000 ) / 1000 ) );
+	onTTFB( ( m ) => ( values.b = Math.round( m.value ) ) );
+	onFCP( ( m ) => ( values.f = Math.round( m.value ) ) );
 
 	// Registered after the library's own listeners, so its values for this moment are in before we send.
 	document.addEventListener( 'visibilitychange', () => {

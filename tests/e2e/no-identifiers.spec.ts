@@ -37,7 +37,7 @@ test( 'a measured view changes no cookie or storage and contacts no other host',
 	}
 } );
 
-test( 'with "w" and consent given, the message holds only the seven keys and nothing is stored', async ( { page, baseURL } ) => {
+test( 'with "w" and consent given, the message holds only the nine keys and nothing is stored', async ( { page, baseURL } ) => {
 	wpCli( 'option update perfvitals_measuring 1' );
 	wpCli( 'option update perfvitals_wait_consent 1' );
 	const postId = createPost( 'No identifiers, consent' );
@@ -68,7 +68,7 @@ test( 'with "w" and consent given, the message holds only the seven keys and not
 		await expect.poll( () => bodies.length ).toBe( 1 );
 		expect( await state() ).toBe( before );
 		for ( const key of Object.keys( JSON.parse( bodies[ 0 ] ) ) ) {
-			expect( [ 'k', 't', 's', 'd', 'l', 'i', 'c' ] ).toContain( key );
+			expect( [ 'k', 't', 's', 'd', 'l', 'i', 'c', 'b', 'f' ] ).toContain( key );
 		}
 		expect( [ ...hosts ] ).toEqual( [ new URL( baseURL as string ).host ] );
 	} finally {

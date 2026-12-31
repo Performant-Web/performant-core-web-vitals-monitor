@@ -31,4 +31,12 @@ class VitalsAssetTest extends TestCase {
 		$this->assertStringContainsString( 'web-vitals ' . $version, $source );
 		$this->assertStringContainsString( 'Apache-2.0', $source );
 	}
+
+	public function test_source_measures_ttfb_and_fcp_into_b_and_f() {
+		$source = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/src/vitals.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Our own files.
+		$this->assertStringContainsString( 'onTTFB', $source );
+		$this->assertStringContainsString( 'onFCP', $source );
+		$this->assertStringContainsString( 'values.b =', $source );
+		$this->assertStringContainsString( 'values.f =', $source );
+	}
 }

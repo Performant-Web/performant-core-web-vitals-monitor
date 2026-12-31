@@ -7,7 +7,7 @@ import { asVisitor, clearViews, createPost, deletePost, setVisibility, storedVie
 // values are asserted in range, never as timings. CLS (`c`) is Chromium's only (SPEC §11), and the
 // navigator.webdriver test runs on Chromium only.
 const SLUG = 'performant-core-web-vitals-monitor';
-const KEYS = [ 'k', 't', 's', 'd', 'l', 'i', 'c' ];
+const KEYS = [ 'k', 't', 's', 'd', 'l', 'i', 'c', 'b', 'f' ];
 
 test.use( { storageState: { cookies: [], origins: [] } } );
 
@@ -53,6 +53,12 @@ test.describe( 'measure: the script on a measured page', () => {
 		const message = JSON.parse( posts[ 0 ].postData() ?? '{}' );
 		if ( 'l' in message ) {
 			expect( message.l ).toBeGreaterThan( 0 );
+		}
+		// SPEC F12: TTFB and FCP are whole milliseconds above 0 in every browser; values checked in range only.
+		for ( const key of [ 'b', 'f' ] ) {
+			expect( Number.isInteger( message[ key ] ), key ).toBe( true );
+			expect( message[ key ], key ).toBeGreaterThan( 0 );
+			expect( message[ key ], key ).toBeLessThan( 60000 );
 		}
 		if ( browserName !== 'chromium' ) {
 			// SPEC §11: Firefox and WebKit have no CLS; a desktop browser has no userAgentData and no "Mobi".
