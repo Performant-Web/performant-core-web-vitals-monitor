@@ -498,6 +498,103 @@ Out of scope: naming, detecting or reading any consent tool; storing a visitor's
 - [ ] Given `POST /settings` with `wait_consent` `2`, then 400; given a subscriber, 403.
 - [ ] Given the option is on and the F8 Test is run, then it still reports "The measurement address answers."
 
+### Version 0.3
+
+The four flows below are **v0.3** (SPEC §7, decided on issue #188). F1 to F11 do not change except where a flow below says so. v0.3 is done when every v0.3 box below is ticked and every v0.1 and v0.2 box still is. F12 adds columns to the measurements table (the migration of §14); F13 to F15 add no table or column. F14 and F15 are the two outside connections that §13 names for v0.3, each off until the owner switches it on. Capability for every screen, route and action: `manage_options` (filter `perfvitals_capability`). Words are those of §8.
+
+**F12 TTFB and FCP (v0.3).** Code: `assets/src/vitals.js`, `Collect\Route`, `Buckets`, `Store`, `Lifecycle` (migration), `Stats`, `Admin\Overview`, `Admin\Report`, `Admin\Timeline`, `Admin\PageChart`, `Compare`, `Admin\Export`, `Cli`.
+
+- **The script.** It also imports `onTTFB` and `onFCP` from the pinned `web-vitals` (6.2.3) and sends `b` (TTFB, whole ms) and `f` (FCP, whole ms) in the same one message. Nothing else in F1 changes. The message keys become `k`, `t`, `s`, `d`, `l`, `i`, `c`, `b`, `f`; the message is still 512 bytes or fewer.
+- **Collect.** F2 step 5: `b` and `f` must be numbers above 0, as `l` is (a page restored from the back/forward cache reports a TTFB of 0, which is then ignored).
+- **Buckets,** 12 counters each (columns `b0`…`b11` and `f0`…`f11`, MEDIUMINT UNSIGNED default 0, after `c11`):
+
+| Metric | Upper edges of buckets 0 to 10 | Good up to | Poor above |
+| --- | --- | --- | --- |
+| TTFB, ms | 100, 200, 300, 400, 600, 800, 1000, 1200, 1500, 1800, 2500 | 800 | 1800 |
+| FCP, ms | 500, 1000, 1500, 1800, 2000, 2500, 3000, 3500, 4000, 5000, 6000 | 1800 | 3000 |
+
+  The thresholds are Google's, as the bundled `web-vitals` 6.2.3 exports them (`TTFBThresholds`, `FCPThresholds`); the build issue checks them against `node_modules/web-vitals`.
+- **Shown as:** TTFB to the nearest 10 ms ("620 ms"), FCP in seconds with one decimal ("1.6 s"). Names: "Time to First Byte (TTFB)", "First Contentful Paint (FCP)". The p75, rating, shares, flags and Must never 7 are exactly as F2 and F4 say.
+- **Where they show:** everywhere LCP, INP and CLS show on our own figures: the Overview cards (five), the Templates and Pages columns, the Overview timeline and the F9 page chart (five charts each), F6's comparison and "By template", `wp performant-vitals list` and the F10 CSV (six columns appended after `cls_flag`: `ttfb_p75`, `ttfb_rating`, `ttfb_flag`, `fcp_p75`, `fcp_rating`, `fcp_flag`; 19 in all; the open-bucket values are 2500 and 6000), and the F14 email.
+- **The overall rating stays the three Core Web Vitals** (LCP, INP, CLS). It orders the Templates and Pages tabs and is what the rating filter reads. TTFB and FCP have their own ratings and flags but do not make a page "Poor" (SPEC §1 and §2: Google's assessment is those three).
+- **Not added:** Google's figures for TTFB and FCP. F7 keeps the three metrics it sends today, so what goes to Google does not change.
+- **Migration (§14):** `perfvitals_db_version` 1 → 2. `Lifecycle::maybe_upgrade()` runs `dbDelta` with the new CREATE TABLE, which adds the 24 columns with default 0. Existing rows keep their counts. It is idempotent. Before the migration is written, the script's gzipped size is recorded (§15, question 11).
+
+Empty and error states: as F2 and F4. A row with no TTFB or FCP counts (made before the migration) holds no sample of them, so their figures read "Not enough visits yet (n of 20)" as any metric does. Out of scope: Google's TTFB and FCP; a change to the overall rating.
+
+- [ ] Given a page view that reports both, then the one message holds the keys `k`, `t`, `s`, `d`, `l`, `i`, `c`, `b`, `f` at most, is 512 bytes or fewer, and `vitals.js` is still 4,096 bytes or fewer gzipped.
+- [ ] Given `b` of 0 or `f` of 0 (or not a number), then that value is ignored and the others are stored.
+- [ ] Given a TTFB of 800 ms, then it counts in `b5` and rates Good; 801 ms in `b6`, Needs improvement; 1801 ms in `b10`, Poor; 2501 ms in `b11`. Given an FCP of 1800 ms, then `f3`, Good; 3001 ms, Poor.
+- [ ] Given 20 samples of TTFB in `b5`, then its p75 is shown as "800 ms"; given 19, then no p75, rating or flag.
+- [ ] Given a site at `perfvitals_db_version` 1 with rows, when the plugin loads, then the version is 2, the 24 columns exist with default 0, every old count is unchanged, and a second run changes nothing.
+- [ ] Given scenario `site-20`, then the Overview has five cards, the timeline and the page chart have five charts each, and the overall rating is that of LCP, INP and CLS alone.
+- [ ] Given `wp performant-vitals list --format=csv` and the F10 file, then each has 19 columns and the two agree line for line.
+- [ ] Given a download or the Google tab, then F7's calls still carry only the three metric names.
+
+**F13 Clear measurements (v0.3).** Code: `Store` (`clear()`), `Admin\Screen` (the button, the confirm step, the `admin_post_perfvitals_clear` handler), `Status`, `Cli`.
+
+- **The button.** At the foot of the screen, every tab, beside "Keep data when the plugin is deleted": **Clear measurements…**, shown only when the measurements table has rows. It opens a confirm step on the same screen (`confirm_clear=1`, rendered by the server, no script): "Delete all <n> measurement rows? The change log, your notes, Google's figures and the settings stay. This can't be undone." with **Yes, clear measurements** (a POST to `admin-post.php?action=perfvitals_clear` with a nonce and `confirm=1`) and **Cancel**.
+- **The handler** checks the capability, the nonce and `confirm=1`, then `Store::clear()` empties the measurements table with one `TRUNCATE TABLE` (one query, whatever the row count; Must never 8). It writes one event-log entry ("Measurements cleared: n rows"), records `cleared_at` in `perfvitals_state`, removes the row-cap flag (`rowcap_deleted`), and returns to the Overview with "Measurements cleared." Measuring, the rate, the paused day, the secret, the change log, notes, Google's key and figures and every option stay.
+- **Status.** The "No visit has been measured since <date>" line of F8 counts from the later of `measuring_since` and `cleared_at`, and names that date when the table is empty.
+- **WP-CLI:** `wp performant-vitals clear [--yes]` asks "Delete all <n> measurement rows?" unless `--yes`, prints "Deleted <n> measurement rows.", and exits 0; it exits 1 when the table is missing or the network is cleaned (§14), and exits 0 with "Nothing to clear." when the table is empty.
+- **Errors.** No rows: the button is not shown, and a hand-made POST returns with "Nothing to clear." A missing table: the red status line, and the handler answers 500 "The plugin's tables could not be created." No or wrong nonce, or `confirm` missing: 403 or 400, with nothing deleted. A subscriber or logged-out visitor: 403. Multisite: this site only.
+
+Out of scope: deleting part of the data (a day, a page, a template); clearing the change log, notes or Google's figures; an undo.
+
+- [ ] Given scenario `site-20`, when the button is pressed and confirmed, then the measurements table is empty, the change log, notes, Google options, secret and settings are as before, one event-log entry reads "Measurements cleared: n rows", and the Overview shows "Measurements cleared."
+- [ ] Given the confirm step, then it names the row count and the text above, and "Cancel" deletes nothing.
+- [ ] Given scenario `large`, then clearing runs one query of ours on the table, whatever the row count.
+- [ ] Given an empty table, then the button is not shown, a hand-made POST returns "Nothing to clear.", and `wp performant-vitals clear` prints it and exits 0.
+- [ ] Given no nonce, a wrong nonce or no `confirm`, then nothing is deleted and the answer is 403 or 400; given a subscriber or a logged-out visitor, 403.
+- [ ] Given the table is missing, then the handler answers 500 and the CLI exits 1.
+- [ ] Given measuring on for 24 hours and a clear, then the "No visit has been measured since <date>" line counts from the clear.
+- [ ] Given `wp performant-vitals clear --yes` on 50 rows, then it prints "Deleted 50 measurement rows." and exits 0.
+
+**F14 Weekly summary email (v0.3).** Code: `Summary` (new component: builds the email's subject and text from `Stats`, `Compare` and `Changes\Log`; prints no HTML), `Jobs\Summary` (new job in `Jobs`), `Admin\Overview` (two checkboxes), `Rest` (`POST /settings`), `Status` (diagnostics).
+
+- **Options.** Two, both read with a default (no migration), autoload off, removed on uninstall: `perfvitals_summary` (`0` or `1`, off) and `perfvitals_summary_worse_only` (`0` or `1`, off). On the Overview under "Wait for consent": **Email me a weekly summary** ("Once a week, to <admin email>: this site's figures for the week, what got worse or better, and the changes recorded. It holds no visitor data.") and, under it, **Only when a figure got worse** (the "got worse" alert of §7: the same email, sent only in a week with a `worse` flag). Both save through the admin-post settings form and `POST /settings` (`summary`, `summary_worse_only`, `0` or `1`; anything else 400 `perfvitals_bad_request`).
+- **The job.** `Jobs\Summary` is scheduled with `Jobs::daily_at` 08:00 site time while `perfvitals_summary` is `1`: switching on schedules it, switching off unschedules it, deactivation removes it with the others, and activation restores it when the option is on. A run sends only when today (site time) is the site's first day of the week (Settings → General "Week starts on", `start_of_week`) and `summary_sent_day` in `perfvitals_state` is not today, so one email a week at most.
+- **The figures.** The week is the 7 days before today (D−7 to D−1); the previous week is the 7 before that. Figures are the site's, all devices, through `Stats::range_figures`. The recipient is `get_option( 'admin_email' )`, sent with `wp_mail`, as plain text.
+- **Subject:** "[<site name>] Core Web Vitals: week to <date>"; in a week with a `worse` flag: "[<site name>] Core Web Vitals got worse: week to <date>".
+- **Body, in order:** one line per metric ("LCP 2.4 s, Good (previous week 2.1 s, Good)"; "Got worse" or "Improved" after it when flagged; the Must never 7 text when under 20 samples); "<n> measured visits"; the changes recorded in the week, one line each as the Changes tab words them, or "No changes recorded."; the line "These figures show what was measured, not what lay behind a change."; a link to the screen; and "You get this email because the weekly summary is switched on at <link>. Switch it off there." It holds no visitor data, no key and no secret (§6.3, §6.4, §6.6), and no word of the Must never 2 pattern.
+- **Not sent:** a week with no sample (event log "Summary skipped: nothing measured"); with "Only when a figure got worse" on, a week with no `worse` flag (event log "Summary skipped: nothing got worse"); measuring off **and** the week has no sample.
+- **Errors.** `wp_mail` returns false: an event-log entry and, on the Overview under the checkbox, "The last summary could not be sent (<date>). Check that this site can send email." until a later one is sent. A job error: F8's "A background task failed (Summary)" line, whose job list now names `PauseCheck`, `Daily`, `Record`, `Summary` and `CruxWeekly`. A subscriber or logged-out visitor on `POST /settings`: 403.
+- **Diagnostics** (C8) and `wp performant-vitals status` gain "Weekly summary: on/off" and the last sent date.
+
+Out of scope: HTML email; other recipients; a day or hour of the owner's choosing; webhooks (a Pro candidate); a per-page alert.
+
+- [ ] Given the option off (the default), then no `Jobs\Summary` is scheduled and no mail is sent; given it is switched on, then the job is scheduled at 08:00 site time, and given off, it is unscheduled.
+- [ ] Given the option on, today is the site's first day of the week and the week holds samples, then exactly one `wp_mail` call is made, to the admin address, as plain text, with the subject above; a second run the same day sends nothing.
+- [ ] Given a day that is not the first day of the week, then nothing is sent.
+- [ ] Given a week where LCP has a `worse` flag, then the subject reads "got worse" and the LCP line ends "Got worse"; given a metric with 19 samples, then its line carries the Must never 7 text.
+- [ ] Given the changes recorded in the week, then the body lists one line each; given none, then "No changes recorded."
+- [ ] Given "Only when a figure got worse" on and no `worse` flag, then nothing is sent and the event log reads "Summary skipped: nothing got worse"; given no sample in the week, "Summary skipped: nothing measured".
+- [ ] Given `wp_mail` returns false, then the Overview shows "The last summary could not be sent (<date>)…" until a later send succeeds.
+- [ ] Given the body, then it holds no visitor data, key or secret and no word of the Must never 2 pattern (`StringsTest`).
+- [ ] Given a run, then it makes 10 queries of ours or fewer, one `wp_mail` call and no HTTP request of ours.
+- [ ] Given `POST /settings` with `summary` `2`, then 400 `perfvitals_bad_request`; given a subscriber, 403.
+- [ ] Given Copy diagnostics, then it names "Weekly summary: on/off" and the last sent date, and no other address than the site's own.
+
+**F15 Weekly refresh of Google's figures (v0.3).** Code: `Jobs\CruxWeekly` (new job in `Jobs`), `Admin\GoogleTab` (the checkbox), `Rest` or `Crux\Routes` (the setting), `Crux\Saved` (Disconnect clears it), `Status` (diagnostics).
+
+- **Option** `perfvitals_crux_weekly` (`0` or `1`, off, autoload off, read with a default, removed on uninstall and on Disconnect). On the Google tab, only while *connected*, under the Refresh button: **Refresh the site's figures once a week** ("Once a week this site sends Google the key and this site's address, as Refresh does. Single pages are asked only when you press Ask Google.").
+- **Saving.** Through `POST /settings` (`crux_weekly`, `0` or `1`; 409 `perfvitals_no_key` while not connected; 400 `perfvitals_bad_request` for another value) and the admin-post settings form.
+- **Schedule.** Switching it on schedules `Jobs\CruxWeekly` with `Jobs::every( 'crux_weekly', WEEK_IN_SECONDS )` (first run 7 days later). Off, Disconnect or deactivation unschedules it; activation restores it while connected and on.
+- **A run** makes exactly F7's Refresh (`Crux\Client::refresh()`: two `queryHistoryRecord` calls, the answers handled by F7's Refresh table and the status header lines). It makes no call while not connected, while the option is off, or while Google's last answer was 400, 401 or 403 (the red line stands; event log "Weekly refresh skipped: Google refused the key"). Every page on a schedule stays out (§7).
+- **Diagnostics** and `wp performant-vitals status` gain "Weekly Google refresh: on/off".
+- **Budget:** 2 calls a week at most, 8-second timeout each (§10's Google line).
+
+Errors: a job error shows as F8's "A background task failed (CruxWeekly)" line; Google's answers show as F7 says. A subscriber or logged-out visitor: 403. Out of scope: refreshing pages on a schedule; a choice of day.
+
+- [ ] Given not connected, then the checkbox is not shown, `POST /settings` with `crux_weekly` `1` answers 409 `perfvitals_no_key`, and no job is scheduled.
+- [ ] Given connected and the box ticked, then `Jobs\CruxWeekly` is scheduled to run in 7 days, and unticked, unscheduled.
+- [ ] Given the job runs while connected and on, then exactly 2 `queryHistoryRecord` calls are made, to `chromeuxreport.googleapis.com`, and the figures are saved as Refresh saves them.
+- [ ] Given the job runs while off, not connected, or after a 403, then no call is made, and after a 403 the event log reads "Weekly refresh skipped: Google refused the key".
+- [ ] Given Disconnect, then `perfvitals_crux_weekly` is gone and the job is unscheduled; given deactivation then activation while connected and on, then it is scheduled again.
+- [ ] Given a page not asked by the owner, then no weekly run asks Google about it.
+- [ ] Given `POST /settings` with `crux_weekly` `2`, then 400 `perfvitals_bad_request`; given a subscriber, 403.
+- [ ] Given Copy diagnostics, then it reads "Weekly Google refresh: on/off" and never the key.
+
 ## 9. Design
 
 - **Components** (26, one job each; CORE excluded): `Front\PageIdentity` (a request to a page key and template), `Front\Tag` (decide, print the config tag, enqueue the script), `Signature` (sign and check a key and template), `Collect\Route` (the public endpoint: read, check, answer), `Buckets` (edges, value to bucket, counts to p75, rating and shares), `Store` (the only class that touches the measurements table: the write, the sums, fold, delete), `Sampling` (the pause rule and the rate rule), `Jobs` (the three job definitions on CORE C5: `PauseCheck`, `Daily`, `Record`), `Stats` (a scope, window and device to figures, flags and the overall rating), `Changes\Recorder` (the hooks' notes, the snapshot, the comparison), `Changes\Log` (the changes table: read, notes, trim), `Compare` (a change day to its result), `Admin\Timeline` (the SVG charts), `Crux\Client` (the two Google calls and their answers), `Crux\Saved` (the key and the two saved results: store, never show, drop the oldest, delete), `Crux\Routes` (the four Google admin routes, registered from `Rest`), `Admin\Screen` (the menu, tab routing, the switch, Keep data and the admin-post handlers), `Admin\Report` (the Templates and Pages tables, F4), `Admin\Names` (a page key or template slug to its name and link), `Admin\ChangesTab` (the Changes tab and its note handlers, F5, F6), `Admin\GoogleTab` (the Google tab, and a Pages row's Google line and action, F7), `Admin\Overview` (the Window and Device filters and the Overview's cards), `Rest` (the admin routes), `Status` (the status header, Site Health info, the diagnostics block's content), `Cli`, `Lifecycle` (activation, migrations, per-site tables, uninstall, the privacy-policy text).
@@ -607,6 +704,21 @@ The plugin's own code uses no transient.
 | `src/Admin/Export.php` | F10 | administrator, subscriber and logged-out (refused) |
 | `src/Front/Tag.php`, `assets/src/vitals.js`, `src/Admin/Overview.php`, `src/Rest.php` | F11 (with F1 and F8) | logged-out visitor (the tag), administrator (the setting), subscriber (refused) |
 
+**v0.3 additions to this section** (v0.1's and v0.2's text above is unchanged).
+
+- **New component (1), one job:** `Summary` (the weekly email's subject and text, from `Stats`, `Compare` and `Changes\Log`, F14). v0.3 also adds two jobs to `Jobs`, `Jobs\Summary` and `Jobs\CruxWeekly`, which are job definitions on CORE C5 and not components. v0.3 adds to existing components without changing what they do for v0.1 and v0.2: `assets/src/vitals.js`, `Collect\Route`, `Buckets`, `Store` (the 24 columns, and `clear()`), `Lifecycle` (the migration), `Stats`, `Admin\Overview`, `Admin\Report`, `Admin\Timeline`, `Admin\PageChart`, `Compare`, `Admin\Export` and `Cli` carry TTFB and FCP (F12); `Admin\Screen`, `Status` and `Cli` carry Clear measurements (F13); `Admin\Overview`, `Rest` and `Status` carry the summary settings (F14); `Admin\GoogleTab`, `Crux\Saved`, `Rest` and `Status` carry the weekly refresh (F15). With these, the plugin has 29 components.
+- **Table** `{prefix}perfvitals_daily` gains `b0`…`b11` (TTFB) and `f0`…`f11` (FCP), MEDIUMINT UNSIGNED, default 0, after `c11` (F12). Changing their edges is a migration, as for the others.
+- **Settings (three new options, each read with a default, so no migration of their own, and removed on uninstall):** `perfvitals_summary` (autoload off, `0` or `1`, off), `perfvitals_summary_worse_only` (autoload off, `0` or `1`, off), `perfvitals_crux_weekly` (autoload off, `0` or `1`, off; also removed on Disconnect). `perfvitals_state` gains `cleared_at` and `summary_sent_day`, and the summary's last failed send. The schema version `perfvitals_db_version` becomes 2.
+- **Jobs:** `Jobs\Summary` (daily at 08:00 site time while `perfvitals_summary` is `1`) and `Jobs\CruxWeekly` (every `WEEK_IN_SECONDS` while connected and `perfvitals_crux_weekly` is `1`).
+- **Routes:** none new. `POST /settings` also takes `summary`, `summary_worse_only` and `crux_weekly` (each `0` or `1`; 400 `perfvitals_bad_request` for any other value; `crux_weekly` 409 `perfvitals_no_key` while not connected). The clear action is `admin-post.php?action=perfvitals_clear`, not REST. No new hook for developers.
+
+| Component (path) | Flows (§8) | Roles |
+| --- | --- | --- |
+| `src/Summary.php`, `src/Jobs/Summary.php` | F14 | administrator (the setting), no visitor |
+| `src/Jobs/CruxWeekly.php`, `src/Crux/Saved.php` | F15 | administrator (the setting), subscriber and logged-out (refused) |
+| `assets/src/vitals.js`, `src/Collect/Route.php`, `src/Buckets.php`, `src/Store.php`, `src/Lifecycle.php` | F12 (with F1, F2, §14) | logged-out visitor (the message), administrator |
+| `src/Admin/Screen.php`, `src/Store.php`, `src/Cli.php` | F13 | administrator, subscriber and logged-out (refused), shell user |
+
 ## 10. Performance budget
 
 "Queries of ours" are database queries started by a call from this plugin's code outside `src/Core/`, whether through `$wpdb` or through a WordPress function such as `get_option` or `update_option`; the perf mu-plugin counts them by caller. Not counted: CORE's own queries (the job runner's lock and bookkeeping, the event log), and WordPress's lookups of posts, terms and users when the Pages tab shows up to 50 names.
@@ -632,6 +744,18 @@ The plugin's own code uses no transient.
 | The chart for one page (F9) | 10 queries of ours or fewer; under 500 ms server time (nightly); the rows read are at most 90 days of one page key, both devices | scenario `large`, one of its page keys |
 | Download CSV (F10) | 10 queries of ours or fewer; at most 1,000 rows, built and sent in the one request; under 500 ms server time (nightly); nothing written | scenario `large` |
 | Autoloaded options with v0.2 | the six autoloaded values together under 100 bytes | the autoload test |
+
+**v0.3 budget lines** (the tables above are unchanged; the "six autoloaded values" of v0.2 stay six, since the three new options are autoload off):
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| The script with TTFB and FCP (F12) | `vitals.js` 4,096 bytes or less gzipped (§15, question 11); the message 512 bytes or less; the config tag, the collect request and the page load as above | the build's size check; the perf job |
+| The collect request with `b` and `f` | still exactly 1 query of ours when a sample is stored, 0 when dropped | a test on that request |
+| Our screen, any tab, and the chart for one page, with the 24 new columns | 10 queries of ours or fewer; under 500 ms server time (nightly); Download CSV as in v0.2 | scenario `large` |
+| Clear measurements (F13) | 1 query of ours on the table (`TRUNCATE`), whatever the row count; no HTTP request | a test on that request |
+| `Summary` run (F14) | 10 queries of ours or fewer, one `wp_mail` call, no HTTP request of ours | job runner test |
+| `CruxWeekly` run (F15) | 2 Google calls at most, 8-second timeout each, none when off, not connected or refused | a test with the lab |
+| Autoloaded options with v0.3 | the six autoloaded values together under 100 bytes | the autoload test |
 
 ## 11. Compatibility
 
@@ -681,6 +805,17 @@ Edge cases to test, each with its expected result: a site in a subdirectory (the
 | F11, Must never 3 | PHPUnit `Front/TagTest`, `RestTest`; Playwright `consent.spec`, `no-identifiers.spec` | the tag with and without `w`; no POST without the property, one with it, none after it is withdrawn; storage and cookies unchanged; the message has only the seven keys; the Test still answers |
 | Must never 2 | PHPUnit `StringsTest` | the F6 pattern matches none of the v0.2 strings |
 | Must never 5 | outbound-request logger | none of F9, F10 or F11 makes an outbound request |
+
+**v0.3 tests** (additions to the tables above; the vitals lab's `tests/fixtures/vitals` scenarios gain TTFB and FCP counts where a box says so).
+
+| Pain # / flow # | Test (type, file) | Passes when |
+| --- | --- | --- |
+| F12 | PHPUnit `BucketsTest`, `Collect/RouteTest`, `LifecycleTest` (migration), `SchemaTest`, `StatsTest`, `Admin/ScreenTest`, `CliTest`, `Admin/ExportTest`, `TimelineTest`, `Admin/PageChartTest`, `CompareTest`, `VitalsAssetTest`; Playwright `measure.spec`, `no-identifiers.spec` | every box of F12: the edges and ratings, the 20-sample rule, `b` and `f` above 0, the migration and its second run, five cards and five charts, the 19 columns, the overall rating from three metrics, the size of the script, the message with nine keys and no storage or cookie change |
+| F13, Must never 8 | PHPUnit `StoreTest`, `Admin/ScreenTest`, `StatusTest`, `CliTest`; Playwright `clear.spec` | every box of F13: the confirm step, one query, the data that stays, the empty and error answers, the status line from the clear |
+| F14, Must never 4 | PHPUnit `SummaryTest`, `Jobs/SummaryTest`, `RestTest`, `StringsTest` | every box of F14: the schedule, one mail a week, the subject and body, the skipped cases, the failure line, 400 and 403; the strings match no word of the Must never 2 pattern |
+| F15, Must never 5 | PHPUnit `Jobs/CruxWeeklyTest`, `Admin/GoogleTabTest`, `RestTest`; the outbound-request logger | every box of F15: 409 while not connected, the schedule, exactly 2 calls, none when off or refused, Disconnect clears it; only `chromeuxreport.googleapis.com` appears |
+| Must never 6 | PHPUnit `Crux/SavedTest` | the key appears in no email, diagnostics or log of v0.3 |
+| Must never 5 | outbound-request logger | with F14 and F15 off (the default), activation, a stored sample and every tab make no outbound request |
 
 ## 13. Privacy, security and outside connections
 
