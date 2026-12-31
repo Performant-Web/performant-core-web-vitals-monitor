@@ -117,6 +117,7 @@ The daily tidy-up is a scheduled task. Check that scheduled tasks run on this si
 * `wp performant-vitals list` and the Download CSV file gain six columns after the Core Web Vitals: TTFB and FCP, each with its p75, rating and flag (19 columns in all).
 * The 90-day timeline, the chart for each page and the before-and-after result on the Changes tab include TTFB and FCP.
 * Clear measurements: a button at the foot of the screen (and `wp performant-vitals clear`) deletes every measurement after asking once. The change log, your notes, Google's figures and the settings stay.
+* Weekly summary email (groundwork): once switched on, the site's own mailer sends its admin address one plain-text email a week, on the site's first day of the week, with the week's figures against the week before and the changes recorded. The switch itself comes in a later release. Copy diagnostics and `wp performant-vitals status` show "Weekly summary" and "Last summary sent".
 
 = 0.1.0 =
 * Release build: the zip leaves out the dev lock files, bunfig.toml and docs/; table names in queries go through $wpdb->prepare() placeholders.

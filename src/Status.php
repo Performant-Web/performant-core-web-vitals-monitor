@@ -62,8 +62,9 @@ final class Status {
 		$from   = ( new \DateTimeImmutable( Sampling::today(), wp_timezone() ) )->modify( '-27 days' )->format( 'Y-m-d' );
 		$google = get_option( 'perfvitals_crux_key', '' );
 		$daily  = (int) ( $state['daily_finished_at'] ?? 0 );
+		$sent   = (int) ( $state['summary_sent_at'] ?? 0 );
 		$jobs   = array();
-		foreach ( array( 'PauseCheck', 'Daily', 'Record' ) as $job ) {
+		foreach ( array( 'PauseCheck', 'Daily', 'Record', 'Summary' ) as $job ) {
 			$status = Core\Jobs::status( $job );
 			$next   = null !== $status['scheduled'] ? gmdate( 'Y-m-d H:i', $status['scheduled'] ) . ' UTC' : 'none';
 			$jobs[] = $job . ': ' . $status['runner'] . ', next ' . $next;
@@ -79,6 +80,8 @@ final class Status {
 			'Google'                      => is_string( $google ) && '' !== $google ? 'connected' : 'not connected',
 			"Google's last answer"        => (string) ( $state['google_status'] ?? 'none' ),
 			'Daily tidy-up last finished' => $daily > 0 ? gmdate( 'Y-m-d', $daily ) : 'never',
+			'Weekly summary'              => Jobs\Summary::on() ? 'on' : 'off',
+			'Last summary sent'           => $sent > 0 ? gmdate( 'Y-m-d', $sent ) : 'never',
 			'Jobs'                        => implode( '; ', $jobs ),
 			'Table'                       => is_string( $state['table_error'] ?? null ) && '' !== $state['table_error'] ? $state['table_error'] : 'ok',
 		);
