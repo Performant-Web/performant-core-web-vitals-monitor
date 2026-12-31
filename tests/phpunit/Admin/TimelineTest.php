@@ -20,7 +20,7 @@ use WP_UnitTestCase;
 require_once dirname( __DIR__ ) . '/../fixtures/vitals/Lab.php';
 
 /**
- * Three charts, gaps under 20 samples, labels, device and budget.
+ * Five charts, gaps under 20 samples, labels, device and budget.
  */
 class TimelineTest extends WP_UnitTestCase {
 
@@ -43,14 +43,17 @@ class TimelineTest extends WP_UnitTestCase {
 		return $m[0][0];
 	}
 
-	public function test_change_worse_draws_three_charts_with_one_mark(): void {
+	public function test_change_worse_draws_five_charts_with_one_mark(): void {
 		Lab::load( 'change-worse' );
 		$html = Timeline::render( 'all' );
-		$this->assertSame( 3, substr_count( $html, '<svg' ) );
-		$this->assertSame( 3, substr_count( $html, 'role="img"' ) );
+		$this->assertSame( 5, substr_count( $html, '<svg' ) );
+		$this->assertSame( 5, substr_count( $html, 'role="img"' ) );
 		preg_match_all( '#<svg.*?</svg>#s', $html, $m );
 		foreach ( $m[0] as $svg ) {
 			$this->assertSame( 1, substr_count( $svg, 'perfvitals-mark' ) );
+		}
+		foreach ( array( 3, 4 ) as $i ) {
+			$this->assertStringContainsString( 'Last 7 days: Not enough visits yet (0 of 20).', $m[0][ $i ] );
 		}
 		$text = Log::text( Log::rows_between( '2000-01-01', '2100-01-01' )[0] );
 		$this->assertStringContainsString( '<title>', $html );

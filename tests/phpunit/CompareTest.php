@@ -109,6 +109,18 @@ class CompareTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'Post: LCP 3.4 s → 1.9 s, improved' ), $r['templates'] );
 	}
 
+	public function test_ttfb_alone_can_make_it_worse(): void {
+		$days = array();
+		foreach ( range( 1, 7 ) as $ago ) {
+			$days[ 10 + $ago ] = array( 'b4' => 10 );
+			$days[ 10 - $ago ] = array( 'b7' => 10 );
+		}
+		$this->seed_days( $days, array( 10 ) );
+		$r = Compare::for_day( $this->day( 10 ), 'all' );
+		$this->assertSame( 'worse', $r['result'] );
+		$this->assertSame( 'Worse after: TTFB 550 ms → 1,150 ms', $r['text'] );
+	}
+
 	/**
 	 * Daily rows for post:1 on a phone, and change days, relative to today.
 	 *

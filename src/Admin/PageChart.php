@@ -13,7 +13,7 @@ use Performant\CoreWebVitalsMonitor\Sampling;
 use Performant\CoreWebVitalsMonitor\Store;
 
 /**
- * The name, the way back, the Device filter, the note and the three charts, or an empty state.
+ * The name, the way back, the Device filter, the note and the five charts, or an empty state.
  */
 final class PageChart {
 

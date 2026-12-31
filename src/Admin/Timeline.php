@@ -26,7 +26,7 @@ final class Timeline {
 	const STEP   = 8;
 
 	/**
-	 * The three charts and the link to the Changes tab. Two queries of ours.
+	 * The five charts and the link to the Changes tab. Two queries of ours.
 	 *
 	 * @param string $device all, phone or desktop.
 	 */
@@ -40,7 +40,7 @@ final class Timeline {
 	}
 
 	/**
-	 * The three charts from daily sums the caller gives (a page's, F9): a metric with no figure says how far it got.
+	 * The five charts from daily sums the caller gives (a page's, F9): a metric with no figure says how far it got.
 	 *
 	 * @param array<string,array<string,mixed>> $sums   Daily sums keyed by Y-m-d, from 96 days ago.
 	 * @param string                            $device all, phone or desktop.
@@ -65,7 +65,7 @@ final class Timeline {
 		$marks = self::marks( Log::rows_between( $days[0], $days[ self::DAYS - 1 ] ) );
 
 		$out = '<div class="perfvitals-timeline">';
-		foreach ( Buckets::CORE_WEB_VITALS as $metric ) {
+		foreach ( array_keys( Buckets::PREFIXES ) as $metric ) {
 			$out .= self::chart( $metric, $days, $sums, $marks, $page );
 		}
 		$url  = add_query_arg(
@@ -97,7 +97,7 @@ final class Timeline {
 	/**
 	 * One metric's chart: its heading, line, thresholds and change-day marks.
 	 *
-	 * @param string                                       $metric lcp, inp or cls.
+	 * @param string                                       $metric a metric slug.
 	 * @param array<int,string>                            $days   The 90 days.
 	 * @param array<string,array<string,mixed>>            $sums   Daily sums.
 	 * @param array<string,array<int,array<string,mixed>>> $marks  Change rows by day.
@@ -150,7 +150,7 @@ final class Timeline {
 	/**
 	 * Counters for the 7 days ending on a date, whether or not it is in the 90.
 	 *
-	 * @param string                            $metric lcp, inp or cls.
+	 * @param string                            $metric a metric slug.
 	 * @param string                            $day    Y-m-d.
 	 * @param array<string,array<string,mixed>> $sums   Daily sums.
 	 * @return array<int,int>
@@ -173,7 +173,7 @@ final class Timeline {
 	/**
 	 * The chart's accessible label.
 	 *
-	 * @param string                                  $metric lcp, inp or cls.
+	 * @param string                                  $metric a metric slug.
 	 * @param array{value:float,open:bool,n:int}|null $point  Today's point.
 	 * @param int                                     $n      Samples in the last 7 days.
 	 * @param int                                     $marked Days with changes.
