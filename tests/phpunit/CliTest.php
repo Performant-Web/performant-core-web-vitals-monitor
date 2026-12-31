@@ -15,6 +15,7 @@ use Performant\CoreWebVitalsMonitor\Cli;
 use Performant\CoreWebVitalsMonitor\Crux\Saved;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Sampling;
+use Performant\CoreWebVitalsMonitor\Store;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\CruxLab;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab;
 use WP_UnitTestCase;
@@ -273,6 +274,32 @@ class CliTest extends WP_UnitTestCase {
 				'found'     => 0,
 			)
 		);
+	}
+
+	public function test_clear(): void {
+		Lab::load_rows( array() );
+		foreach ( array( 'a', 'b', 'c' ) as $key ) {
+			Store::add_sample( Sampling::today(), $key, 'front', 'phone', array( 'l' => 1 ) );
+		}
+		$this->assertSame( 0, $this->run_cli( 'clear', array(), array( 'yes' => true ) ) );
+		$this->assertSame( array( 'Success: Deleted 3 measurement rows.' ), \WP_CLI::$lines );
+		$this->assertSame( array(), \WP_CLI::$confirms );
+		$this->assertSame( 0, Store::count_rows() );
+
+		$this->assertSame( 0, $this->run_cli( 'clear' ) );
+		$this->assertSame( array( 'Nothing to clear.' ), \WP_CLI::$lines );
+
+		Store::add_sample( Sampling::today(), 'a', 'front', 'phone', array( 'l' => 1 ) );
+		$this->assertSame( 0, $this->run_cli( 'clear' ) );
+		$this->assertSame( array( 'Delete all 1 measurement rows?' ), \WP_CLI::$confirms );
+
+		$this->assertSame( 2, $this->run_cli( 'clear', array(), array( 'all' => true ) ) );
+	}
+
+	public function test_clear_missing_table_exits_1(): void {
+		global $wpdb;
+		$wpdb->query( 'DROP TABLE IF EXISTS `' . Lifecycle::table( 'daily' ) . '`' ); // phpcs:ignore WordPress.DB
+		$this->assertSame( 1, $this->run_cli( 'clear', array(), array( 'yes' => true ) ) );
 	}
 
 	public function test_changes_csv_has_results_and_notes(): void {

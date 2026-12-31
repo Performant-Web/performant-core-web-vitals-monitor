@@ -229,6 +229,43 @@ final class Cli {
 	}
 
 	/**
+	 * Delete every measurement row with one TRUNCATE. The change log, notes, Google's figures and settings stay.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--yes]
+	 * : Answer yes to the question.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp performant-vitals clear --yes
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Named arguments.
+	 */
+	public function clear( $args = array(), $assoc_args = array() ): void {
+		if ( array() !== $args || array() !== array_diff( array_keys( $assoc_args ), array( 'yes' ) ) ) {
+			$this->wrong_argument( 'Use: wp performant-vitals clear [--yes]' );
+		}
+		$this->stop_if_dormant();
+		Lifecycle::ensure_site();
+		$this->require_tables();
+		$rows = Store::count_rows();
+		if ( 0 === $rows ) {
+			\WP_CLI::line( 'Nothing to clear.' );
+			return;
+		}
+		\WP_CLI::confirm( "Delete all {$rows} measurement rows?", $assoc_args );
+		try {
+			$deleted = Admin\Screen::clear_measurements();
+		} catch ( \RuntimeException $e ) {
+			\WP_CLI::error( $e->getMessage() );
+			return;
+		}
+		\WP_CLI::success( "Deleted {$deleted} measurement rows." );
+	}
+
+	/**
 	 * Remove the plugin's data from every site of a network, 100 sites at a time. Each site's "Keep data" is honoured;
 	 * the plugin then stays dormant until it is activated again.
 	 *

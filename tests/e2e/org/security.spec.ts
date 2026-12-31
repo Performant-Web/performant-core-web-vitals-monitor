@@ -26,7 +26,7 @@ const REST: string[] = [
 	`${ NS }/google/page`,
 ];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [ 'perfvitals_measuring', 'perfvitals_settings', 'perfvitals_note', 'perfvitals_note_delete', 'perfvitals_export' ];
+const ADMIN_POST: string[] = [ 'perfvitals_measuring', 'perfvitals_settings', 'perfvitals_note', 'perfvitals_note_delete', 'perfvitals_export', 'perfvitals_clear' ];
 // The admin routes (every REST route but collect) as [ method, path to call ].
 const ADMIN_ROUTES: [ string, string ][] = [
 	[ 'POST', `${ NS }/measuring` ],

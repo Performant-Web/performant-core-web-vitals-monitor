@@ -99,6 +99,10 @@ Until it runs, nothing is sent from that page.
 
 Yes. The Pages and Templates tabs have a Download CSV button that sends the rows of the period and device you are viewing, up to 1,000, as a file. `wp performant-vitals list --format=csv` prints the same columns.
 
+= Can I start the measurements again from nothing? =
+
+Yes. Press "Clear measurements…" at the foot of Tools → Core Web Vitals and confirm, or run `wp performant-vitals clear` (add `--yes` to skip the question). Every measurement row is deleted; the change log, your notes, Google's figures and the settings stay. It can't be undone.
+
 = Can I see a single page's figures over time? =
 
 Yes. On the Pages tab, choose Chart under a page's name. It draws the last 90 days of LCP, INP and CLS for that page. A day's figure is drawn only once the page has 20 samples for it; below that the chart says "Not enough visits yet".
@@ -112,6 +116,7 @@ The daily tidy-up is a scheduled task. Check that scheduled tasks run on this si
 = Unreleased =
 * `wp performant-vitals list` and the Download CSV file gain six columns after the Core Web Vitals: TTFB and FCP, each with its p75, rating and flag (19 columns in all).
 * The 90-day timeline, the chart for each page and the before-and-after result on the Changes tab include TTFB and FCP.
+* Clear measurements: a button at the foot of the screen (and `wp performant-vitals clear`) deletes every measurement after asking once. The change log, your notes, Google's figures and the settings stay.
 
 = 0.1.0 =
 * Release build: the zip leaves out the dev lock files, bunfig.toml and docs/; table names in queries go through $wpdb->prepare() placeholders.

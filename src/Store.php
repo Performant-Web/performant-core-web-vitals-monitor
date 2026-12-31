@@ -292,6 +292,22 @@ final class Store {
 	}
 
 	/**
+	 * Empty the table with one TRUNCATE, whatever its size (SPEC F13, Must never 8). The table stays.
+	 *
+	 * @return int The rows it held just before.
+	 * @throws \RuntimeException When the table is missing or the statement fails.
+	 */
+	public static function clear(): int {
+		global $wpdb;
+		$table = Lifecycle::table( 'daily' );
+		$count = (int) self::read( fn () => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) ) ); // phpcs:ignore WordPress.DB
+		if ( $count > 0 ) {
+			self::read( fn () => $wpdb->query( $wpdb->prepare( 'TRUNCATE TABLE %i', $table ) ) ); // phpcs:ignore WordPress.DB
+		}
+		return $count;
+	}
+
+	/**
 	 * Delete up to $limit rows of the oldest day.
 	 *
 	 * @param int $limit Most rows to delete.
