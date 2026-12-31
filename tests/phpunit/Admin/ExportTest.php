@@ -93,6 +93,14 @@ class ExportTest extends WP_UnitTestCase {
 		$this->assertSame( $this->parse( implode( "\n", \WP_CLI::$lines ) ), $this->parse( $text ) );
 	}
 
+	public function test_header_has_19_columns_with_ttfb_and_fcp_last() {
+		$this->assertCount( 19, Export::COLUMNS );
+		$this->assertSame( array( 'ttfb_p75', 'ttfb_rating', 'ttfb_flag', 'fcp_p75', 'fcp_rating', 'fcp_flag' ), array_slice( Export::COLUMNS, 13 ) );
+		Lab::load( 'flag-worse' );
+		$rows = $this->parse( Export::body( 'template', 28, 'all' ) );
+		$this->assertCount( 19, $rows[0] );
+	}
+
 	public function test_seven_days_and_phone_only() {
 		Lab::load( 'flag-worse' );
 		$this->assertCount( 1, $this->parse( Export::body( 'template', 7, 'desktop' ) ) );

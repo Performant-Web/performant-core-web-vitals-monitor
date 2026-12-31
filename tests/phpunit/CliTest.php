@@ -130,6 +130,32 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertSame( '', $by_key[ 'post:' . $gone ] );
 	}
 
+	public function test_ttfb_and_fcp_columns_and_open_bucket(): void {
+		Lab::load_rows(
+			array(
+				'daily' => array(
+					array(
+						'days_ago' => 2,
+						'page_key' => 'home',
+						'template' => 'home',
+						'device'   => 'phone',
+						'counts'   => array( 'b11' => 20, 'f1' => 19 ),
+					),
+				),
+			)
+		);
+		$this->assertSame( 0, $this->run_cli( 'list', array(), array( 'by' => 'template', 'format' => 'csv' ) ) );
+		$rows = $this->csv();
+		$this->assertCount( 19, $rows[0] );
+		$this->assertSame( array( 'ttfb_p75', 'ttfb_rating', 'ttfb_flag', 'fcp_p75', 'fcp_rating', 'fcp_flag' ), array_slice( $rows[0], 13 ) );
+		$line = array_combine( $rows[0], $rows[1] );
+		$this->assertSame( '2500', $line['ttfb_p75'] );
+		$this->assertSame( 'poor', $line['ttfb_rating'] );
+		$this->assertSame( '', $line['fcp_p75'] );
+		$this->assertSame( 'none', $line['fcp_rating'] );
+		$this->assertSame( 'unknown', $line['fcp_flag'] );
+	}
+
 	public function test_open_bucket(): void {
 		Lab::load_rows(
 			array(

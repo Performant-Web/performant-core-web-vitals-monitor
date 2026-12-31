@@ -109,6 +109,9 @@ The daily tidy-up is a scheduled task. Check that scheduled tasks run on this si
 
 == Changelog ==
 
+= Unreleased =
+* `wp performant-vitals list` and the Download CSV file gain six columns after the Core Web Vitals: TTFB and FCP, each with its p75, rating and flag (19 columns in all).
+
 = 0.1.0 =
 * Release build: the zip leaves out the dev lock files, bunfig.toml and docs/; table names in queries go through $wpdb->prepare() placeholders.
 * First release. Measures LCP, INP and CLS in visitors' browsers, for the site, each template and each page, for all devices or phones and desktops, over the last 7 or 28 days against the period before.
