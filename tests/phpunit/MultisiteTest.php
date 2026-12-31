@@ -123,7 +123,7 @@ class MultisiteTest extends WP_UnitTestCase {
 			function () {
 				$this->assertFalse( get_option( 'perfvitals_db_version', false ) );
 				Screen::prepare();
-				$this->assertSame( 1, (int) get_option( 'perfvitals_db_version' ) );
+				$this->assertSame( Lifecycle::DB_VERSION, (int) get_option( 'perfvitals_db_version' ) );
 				$this->assertTrue( Lifecycle::table_exists( Lifecycle::table( 'daily' ) ) );
 				$this->assertTrue( Lifecycle::table_exists( Lifecycle::table( 'changes' ) ) );
 				$this->assertMatchesRegularExpression( '/^[0-9a-f]{32}$/', get_option( 'perfvitals_secret' ) );

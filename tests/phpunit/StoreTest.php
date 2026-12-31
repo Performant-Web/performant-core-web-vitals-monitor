@@ -238,4 +238,23 @@ class StoreTest extends WP_UnitTestCase {
 		$this->assertSame( array(), Store::page_days( 'post:5', 'single:post', 'phone', $from, $to ) );
 		$this->assertSame( array(), Store::page_days( 'post:6', 'single:post', 'desktop', $from, $to ) );
 	}
+
+	public function test_fold_keeps_the_ttfb_and_fcp_totals() {
+		global $wpdb;
+		$table = Lifecycle::table( 'daily' );
+		for ( $n = 0; $n < 3; $n++ ) {
+			$wpdb->insert( $table, array( 'day' => self::DAY, 'page_key' => 'k' . $n, 'template' => 't', 'device' => 'phone', 'views' => 1, 'b5' => 2, 'f3' => 3 ) ); // phpcs:ignore WordPress.Arrays
+		}
+		while ( Store::fold( self::DAY, 1, 0.0 ) ) {
+			continue;
+		}
+		$b = 0;
+		$f = 0;
+		foreach ( $this->rows() as $row ) {
+			$b += $this->value( $row, 'b5' );
+			$f += $this->value( $row, 'f3' );
+		}
+		$this->assertSame( 6, $b );
+		$this->assertSame( 9, $f );
+	}
 }

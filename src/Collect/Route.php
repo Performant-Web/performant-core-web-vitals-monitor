@@ -29,6 +29,8 @@ final class Route {
 		'l' => 'lcp',
 		'i' => 'inp',
 		'c' => 'cls',
+		'b' => 'ttfb',
+		'f' => 'fcp',
 	);
 
 	/** Beacon device letter => stored device. */
@@ -135,7 +137,7 @@ final class Route {
 			if ( ! is_int( $value ) && ! is_float( $value ) ) {
 				continue;
 			}
-			if ( $value < 0 || ( 'l' === $letter && $value <= 0 ) || is_nan( (float) $value ) ) {
+			if ( $value < 0 || ( in_array( $letter, array( 'l', 'b', 'f' ), true ) && $value <= 0 ) || is_nan( (float) $value ) ) {
 				continue;
 			}
 			$buckets[ $letter ] = Buckets::bucket( $metric, (float) $value );

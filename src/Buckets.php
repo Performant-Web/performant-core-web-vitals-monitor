@@ -21,23 +21,29 @@ final class Buckets {
 
 	/** Column prefix by metric slug. */
 	const PREFIXES = array(
-		'lcp' => 'l',
-		'inp' => 'i',
-		'cls' => 'c',
+		'lcp'  => 'l',
+		'inp'  => 'i',
+		'cls'  => 'c',
+		'ttfb' => 'b',
+		'fcp'  => 'f',
 	);
 
 	/** Upper edges of buckets 0 to 10. */
 	const EDGES = array(
-		'lcp' => array( 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 5000, 6000, 8000 ),
-		'inp' => array( 50, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 2000 ),
-		'cls' => array( 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5, 1 ),
+		'lcp'  => array( 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 5000, 6000, 8000 ),
+		'inp'  => array( 50, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 2000 ),
+		'cls'  => array( 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5, 1 ),
+		'ttfb' => array( 100, 200, 300, 400, 600, 800, 1000, 1200, 1500, 1800, 2500 ),
+		'fcp'  => array( 500, 1000, 1500, 1800, 2000, 2500, 3000, 3500, 4000, 5000, 6000 ),
 	);
 
 	/** Good up to, poor above. */
 	const THRESHOLDS = array(
-		'lcp' => array( 2500, 4000 ),
-		'inp' => array( 200, 500 ),
-		'cls' => array( 0.1, 0.25 ),
+		'lcp'  => array( 2500, 4000 ),
+		'inp'  => array( 200, 500 ),
+		'cls'  => array( 0.1, 0.25 ),
+		'ttfb' => array( 800, 1800 ),
+		'fcp'  => array( 1800, 3000 ),
 	);
 
 	/**
@@ -167,10 +173,12 @@ final class Buckets {
 		}
 		switch ( $metric ) {
 			case 'lcp':
+			case 'fcp':
 				/* translators: %s: seconds with one decimal, e.g. 2.4 */
 				$text = sprintf( __( '%s s', 'performant-core-web-vitals-monitor' ), number_format_i18n( $p75['value'] / 1000, 1 ) );
 				break;
 			case 'inp':
+			case 'ttfb':
 				/* translators: %s: milliseconds, e.g. 180 */
 				$text = sprintf( __( '%s ms', 'performant-core-web-vitals-monitor' ), number_format_i18n( round( $p75['value'] / 10 ) * 10 ) );
 				break;

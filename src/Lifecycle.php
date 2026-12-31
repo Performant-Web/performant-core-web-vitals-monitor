@@ -23,16 +23,16 @@ final class Lifecycle {
 	/**
 	 * The schema version this code expects (CORE C12).
 	 */
-	const DB_VERSION = 1;
+	const DB_VERSION = 2;
 
 	/**
-	 * Bucket counter columns of the measurements table: l0..l11, i0..i11, c0..c11 (SPEC §9).
+	 * Bucket counter columns of the measurements table: l0..l11, i0..i11, c0..c11, b0..b11, f0..f11 (SPEC §9).
 	 *
 	 * @return string[]
 	 */
 	public static function counter_columns(): array {
 		$columns = array();
-		foreach ( array( 'l', 'i', 'c' ) as $prefix ) {
+		foreach ( array( 'l', 'i', 'c', 'b', 'f' ) as $prefix ) {
 			for ( $n = 0; $n < 12; $n++ ) {
 				$columns[] = $prefix . $n;
 			}
