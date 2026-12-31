@@ -18,7 +18,7 @@ final class Export {
 
 	const ACTION = 'perfvitals_export';
 
-	/** The 13 columns, shared with `wp performant-vitals list`. */
+	/** The 19 columns, shared with `wp performant-vitals list`. The Core Web Vitals keep their places; TTFB and FCP come last. */
 	const COLUMNS = array(
 		'key',
 		'template',
@@ -33,6 +33,12 @@ final class Export {
 		'cls_p75',
 		'cls_rating',
 		'cls_flag',
+		'ttfb_p75',
+		'ttfb_rating',
+		'ttfb_flag',
+		'fcp_p75',
+		'fcp_rating',
+		'fcp_flag',
 	);
 
 	/**
@@ -144,7 +150,7 @@ final class Export {
 			'url'      => $url,
 			'visits'   => (int) $row['visits'],
 		);
-		foreach ( array( 'lcp', 'inp', 'cls' ) as $metric ) {
+		foreach ( array( 'lcp', 'inp', 'cls', 'ttfb', 'fcp' ) as $metric ) {
 			$figure = $row['metrics'][ $metric ];
 			$value  = $figure['p75']['value'] ?? null;
 			if ( null === $value ) {
