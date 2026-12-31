@@ -4,7 +4,7 @@ import { readFileSync } from 'fs';
 
 const SLUG = 'performant-core-web-vitals-monitor';
 const SCREEN = `tools.php?page=${ SLUG }&tab=templates`;
-const COLUMNS = 'key,template,url,visits,lcp_p75,lcp_rating,lcp_flag,inp_p75,inp_rating,inp_flag,cls_p75,cls_rating,cls_flag';
+const COLUMNS = 'key,template,url,visits,lcp_p75,lcp_rating,lcp_flag,inp_p75,inp_rating,inp_flag,cls_p75,cls_rating,cls_flag,ttfb_p75,ttfb_rating,ttfb_flag,fcp_p75,fcp_rating,fcp_flag';
 
 test.describe( 'Download CSV', () => {
 	test.beforeEach( async ( { requestUtils } ) => {
