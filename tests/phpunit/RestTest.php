@@ -9,6 +9,7 @@ namespace Performant\CoreWebVitalsMonitor\Tests;
 
 use Performant\CoreWebVitalsMonitor\Core\Jobs;
 use Performant\CoreWebVitalsMonitor\Crux\Saved;
+use Performant\CoreWebVitalsMonitor\Jobs\Summary as JobsSummary;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\CruxLab;
 use WP_REST_Request;
@@ -51,6 +52,36 @@ class RestTest extends WP_UnitTestCase {
 		}
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$this->assertSame( 403, $this->post( '/settings', array( 'wait_consent' => true ) )->get_status() );
+	}
+
+	public function test_settings_summary_schedules_and_unschedules() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$answer = $this->post( '/settings', array( 'summary' => 1, 'summary_worse_only' => 1 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( 200, $answer->get_status() );
+		$this->assertSame( array( 'keep_data', 'wait_consent', 'summary', 'summary_worse_only' ), array_keys( $answer->get_data() ) );
+		$this->assertTrue( $answer->get_data()['summary'] );
+		$this->assertSame( '1', get_option( 'perfvitals_summary' ) );
+		$this->assertSame( '1', get_option( 'perfvitals_summary_worse_only' ) );
+		$this->assertNotNull( Jobs::status( JobsSummary::NAME )['scheduled'] );
+
+		$this->post( '/settings', array( 'summary' => 0 ) );
+		$this->assertSame( '0', get_option( 'perfvitals_summary' ) );
+		$this->assertNull( Jobs::status( JobsSummary::NAME )['scheduled'] );
+	}
+
+	public function test_settings_summary_rejects_other_values() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		foreach ( array( array( 'summary' => 2 ), array( 'summary_worse_only' => 'yes' ), array( 'summary' => 1, 'summary_worse_only' => 2 ) ) as $body ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+			$bad = $this->post( '/settings', $body );
+			$this->assertSame( 400, $bad->get_status() );
+			$this->assertSame( 'perfvitals_bad_request', $bad->as_error()->get_error_code() );
+		}
+		$this->assertFalse( get_option( 'perfvitals_summary', false ) );
+		$this->assertFalse( get_option( 'perfvitals_summary_worse_only', false ) );
+		$this->assertNull( Jobs::status( JobsSummary::NAME )['scheduled'] );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertSame( 403, $this->post( '/settings', array( 'summary' => 1 ) )->get_status() );
+		$this->assertFalse( get_option( 'perfvitals_summary', false ) );
 	}
 
 	/**
