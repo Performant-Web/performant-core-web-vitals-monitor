@@ -35,12 +35,12 @@ class PageChartTest extends WP_UnitTestCase {
 		foreach ( array( 'desktop', 'all' ) as $device ) {
 			$html = $this->html( 'post:5', $device );
 			preg_match_all( '#<svg.*?</svg>#s', $html, $m );
-			$this->assertCount( 3, $m[0] );
+			$this->assertCount( 5, $m[0] );
 			preg_match( '#<path[^>]* d="([^"]*)"#', $m[0][0], $p );
 			$this->assertSame( 89, substr_count( $p[1], 'M' ) + substr_count( $p[1], 'L' ) );
 			$this->assertStringContainsString( '1.9 s', $m[0][0] );
 			$this->assertStringNotContainsString( '<path', $m[0][1] );
-			$this->assertSame( 2, substr_count( $html, '<p>Not enough visits yet (0 of 20)</p>' ) );
+			$this->assertSame( 4, substr_count( $html, '<p>Not enough visits yet (0 of 20)</p>' ) );
 		}
 	}
 
@@ -63,7 +63,7 @@ class PageChartTest extends WP_UnitTestCase {
 
 	public function test_other_device_reads_thin_not_empty(): void {
 		$html = $this->html( 'post:5', 'phone' );
-		$this->assertSame( 3, substr_count( $html, '<p>Not enough visits yet (0 of 20)</p>' ) );
+		$this->assertSame( 5, substr_count( $html, '<p>Not enough visits yet (0 of 20)</p>' ) );
 		$this->assertStringNotContainsString( 'Nothing was measured for this page', $html );
 	}
 

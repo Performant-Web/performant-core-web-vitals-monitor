@@ -124,7 +124,7 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 28, Overview::window() );
 		$this->assertSame( 'all', Overview::device() );
 		$html = $this->overview( 'site-20', array( 'device' => 'desktop' ) );
-		$this->assertSame( 8, substr_count( $html, 'Not enough visits yet (0 of 20)' ) ); // Five cards and three chart labels.
+		$this->assertSame( 10, substr_count( $html, 'Not enough visits yet (0 of 20)' ) ); // Five cards and five chart labels.
 	}
 
 	public function test_empty_states() {
@@ -154,7 +154,7 @@ class ScreenTest extends WP_UnitTestCase {
 		);
 		$_GET = array( 'window' => '7' );
 		$this->assertStringContainsString( 'Measuring is off.', Screen::switch_html() );
-		$this->assertSame( 8, substr_count( Overview::html(), 'Not enough visits yet (0 of 20)' ) ); // Five cards and three chart labels.
+		$this->assertSame( 10, substr_count( Overview::html(), 'Not enough visits yet (0 of 20)' ) ); // Five cards and five chart labels.
 	}
 
 	public function test_overview_query_budget() {

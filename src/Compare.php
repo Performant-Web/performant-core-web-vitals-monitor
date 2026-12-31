@@ -17,9 +17,11 @@ use Performant\CoreWebVitalsMonitor\Front\PageIdentity;
 final class Compare {
 
 	const NAMES = array(
-		'lcp' => 'LCP',
-		'inp' => 'INP',
-		'cls' => 'CLS',
+		'lcp'  => 'LCP',
+		'inp'  => 'INP',
+		'cls'  => 'CLS',
+		'ttfb' => 'TTFB',
+		'fcp'  => 'FCP',
 	);
 
 	/**
@@ -156,7 +158,7 @@ final class Compare {
 	}
 
 	/**
-	 * "LCP 1.9 s → 3.4 s, INP …" for some metrics, in LCP, INP, CLS order.
+	 * "LCP 1.9 s → 3.4 s, INP …" for some metrics, in LCP, INP, CLS, TTFB, FCP order.
 	 *
 	 * @param array<string,array<string,mixed>> $before  Figures.
 	 * @param array<string,array<string,mixed>> $after   Figures.
