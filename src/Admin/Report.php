@@ -44,12 +44,12 @@ final class Report {
 		$rows = Stats::templates( Overview::window(), Overview::device() );
 		$out .= Export::button_html( 'template', array() !== $rows );
 		$out .= '<table class="wp-list-table widefat fixed striped perfvitals-stack"><thead><tr>';
-		foreach ( array( 'Template', 'Visits', 'LCP', 'INP', 'CLS' ) as $head ) {
+		foreach ( array( 'Template', 'Visits', 'LCP', 'INP', 'CLS', 'TTFB', 'FCP' ) as $head ) {
 			$out .= '<th scope="col">' . esc_html( $head ) . '</th>';
 		}
 		$out .= '</tr></thead><tbody>';
 		if ( array() === $rows ) {
-			$out .= '<tr><td colspan="5">' . esc_html__( 'Nothing was measured for this period, device and filter.', 'performant-core-web-vitals-monitor' ) . '</td></tr>';
+			$out .= '<tr><td colspan="7">' . esc_html__( 'Nothing was measured for this period, device and filter.', 'performant-core-web-vitals-monitor' ) . '</td></tr>';
 		}
 		foreach ( $rows as $row ) {
 			$out .= '<tr><td data-colname="Template">' . self::template_cell( $row['template'] ) . '</td>' . self::figure_cells( $row ) . '</tr>';
@@ -147,12 +147,12 @@ final class Report {
 		$out .= Export::button_html( 'page', $any );
 		$out .= self::order_links_html();
 		$out .= '<table class="wp-list-table widefat fixed striped perfvitals-stack"><thead><tr>';
-		foreach ( array( 'Page', 'Visits', 'LCP', 'INP', 'CLS' ) as $head ) {
+		foreach ( array( 'Page', 'Visits', 'LCP', 'INP', 'CLS', 'TTFB', 'FCP' ) as $head ) {
 			$out .= '<th scope="col">' . esc_html( $head ) . '</th>';
 		}
 		$out .= '</tr></thead><tbody>';
 		if ( array() === $rows ) {
-			$out .= '<tr><td colspan="5">' . esc_html__( 'Nothing was measured for this period, device and filter.', 'performant-core-web-vitals-monitor' ) . '</td></tr>';
+			$out .= '<tr><td colspan="7">' . esc_html__( 'Nothing was measured for this period, device and filter.', 'performant-core-web-vitals-monitor' ) . '</td></tr>';
 		}
 		foreach ( $rows as $row ) {
 			$out .= '<tr><td data-colname="Page">' . self::page_cell( $row ) . '</td>' . self::figure_cells( $row ) . '</tr>';

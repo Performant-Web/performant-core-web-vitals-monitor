@@ -28,6 +28,9 @@ final class Buckets {
 		'fcp'  => 'f',
 	);
 
+	/** The metrics Google's assessment, and so the overall rating, rests on. */
+	const CORE_WEB_VITALS = array( 'lcp', 'inp', 'cls' );
+
 	/** Upper edges of buckets 0 to 10. */
 	const EDGES = array(
 		'lcp'  => array( 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 5000, 6000, 8000 ),

@@ -251,7 +251,7 @@ final class Stats {
 			$now  = self::figure( $metric, $current );
 			$old  = self::figure( $metric, $previous );
 			$flag = self::flag( $now, $old );
-			if ( self::RATING_ORDER[ $now['rating'] ] < self::RATING_ORDER[ $overall ] ) {
+			if ( in_array( $metric, Buckets::CORE_WEB_VITALS, true ) && self::RATING_ORDER[ $now['rating'] ] < self::RATING_ORDER[ $overall ] ) {
 				$overall = $now['rating'];
 			}
 			$metrics[ $metric ] = $now + array(
