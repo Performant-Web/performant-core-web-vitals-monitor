@@ -7,6 +7,8 @@
 
 namespace Performant\CoreWebVitalsMonitor\Tests;
 
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+
 use WP_UnitTestCase;
 
 /**
@@ -38,5 +40,22 @@ class StringsTest extends WP_UnitTestCase {
 				$this->assertSame( 0, preg_match( self::PATTERN, $line ), $file . ':' . ( $number + 1 ) . ' ' . trim( $line ) );
 			}
 		}
+	}
+
+	public function test_the_summary_email_names_no_cause(): void {
+		\Performant\CoreWebVitalsMonitor\Lifecycle::install();
+		\Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab::load_rows(
+			array(
+				'daily'   => array(
+					array( 'days_ago' => 10, 'page_key' => 'post:1', 'template' => 'single:post', 'device' => 'phone', 'counts' => array( 'l3' => 70 ) ),
+					array( 'days_ago' => 3, 'page_key' => 'post:1', 'template' => 'single:post', 'device' => 'phone', 'counts' => array( 'l6' => 70 ) ),
+				),
+				'changes' => array(
+					array( 'days_ago' => 2, 'kind' => 'updated', 'subject' => 'plugin', 'slug' => 'shop/shop.php', 'name' => 'Shop', 'from_text' => '1.0', 'to_text' => '2.0' ),
+				),
+			)
+		);
+		$email = \Performant\CoreWebVitalsMonitor\Summary::build( new \DateTimeImmutable( 'today', wp_timezone() ) );
+		$this->assertSame( 0, preg_match( self::PATTERN, $email['subject'] . "\n" . $email['body'] ) );
 	}
 }

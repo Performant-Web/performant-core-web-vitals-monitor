@@ -200,7 +200,7 @@ class StatusTest extends WP_UnitTestCase {
 		}
 		$d = Status::diagnostics();
 		$this->assertSame(
-			array( 'Measuring', 'Share of visits measured', 'Paused today', 'Measurement rows', 'Samples in the last 28 days', 'Last Test', 'Changes recorded', 'Google', "Google's last answer", 'Daily tidy-up last finished', 'Jobs', 'Table' ),
+			array( 'Measuring', 'Share of visits measured', 'Paused today', 'Measurement rows', 'Samples in the last 28 days', 'Last Test', 'Changes recorded', 'Google', "Google's last answer", 'Daily tidy-up last finished', 'Weekly summary', 'Last summary sent', 'Jobs', 'Table' ),
 			array_keys( $d )
 		);
 		$this->assertSame( 'on', $d['Measuring'] );
@@ -211,6 +211,18 @@ class StatusTest extends WP_UnitTestCase {
 		$this->assertSame( 'failed (403)', $d['Last Test'] );
 		$this->assertSame( '2', $d['Changes recorded'] );
 		$this->assertSame( 'ok', $d['Table'] );
+		$this->assertSame( 'off', $d['Weekly summary'] );
+		$this->assertSame( 'never', $d['Last summary sent'] );
+	}
+
+	public function test_diagnostics_name_the_weekly_summary(): void {
+		update_option( 'perfvitals_summary', '1' );
+		Lifecycle::update_state( array( 'summary_sent_at' => gmmktime( 9, 0, 0, 12, 28, 2026 ) ) );
+		$d = Status::diagnostics();
+		$this->assertSame( 'on', $d['Weekly summary'] );
+		$this->assertSame( '2026-12-28', $d['Last summary sent'] );
+		Lifecycle::update_state( array( 'summary_sent_at' => null ) );
+		delete_option( 'perfvitals_summary' );
 	}
 
 	public function test_google_refused_is_red_with_the_three_fixes(): void {

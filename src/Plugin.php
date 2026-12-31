@@ -40,6 +40,7 @@ final class Plugin {
 		Jobs\PauseCheck::register();
 		Jobs\Daily::register();
 		Jobs\Record::register();
+		Jobs\Summary::register();
 		Changes\Recorder::init();
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			\WP_CLI::add_command( 'performant-vitals', Cli::class );
