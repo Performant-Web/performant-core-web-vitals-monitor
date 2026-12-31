@@ -65,7 +65,7 @@ final class Timeline {
 		$marks = self::marks( Log::rows_between( $days[0], $days[ self::DAYS - 1 ] ) );
 
 		$out = '<div class="perfvitals-timeline">';
-		foreach ( array_keys( Overview::TITLES ) as $metric ) {
+		foreach ( Buckets::CORE_WEB_VITALS as $metric ) {
 			$out .= self::chart( $metric, $days, $sums, $marks, $page );
 		}
 		$url  = add_query_arg(

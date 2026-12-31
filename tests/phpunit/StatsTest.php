@@ -86,6 +86,27 @@ class StatsTest extends WP_UnitTestCase {
 		$this->assertSame( 'none', $lcp['flag'] );
 	}
 
+	public function test_overall_rating_ignores_ttfb_and_fcp(): void {
+		Lab::load_rows( array( 'daily' => array( $this->row( 5, 'phone', array( 'l3' => 20, 'b11' => 20 ) ) ) ) );
+		$figures = Stats::figures( 'template', 'single:post', 28, 'all' );
+		$this->assertSame( 'good', $figures['overall'] );
+		$this->assertSame( 'poor', $figures['metrics']['ttfb']['rating'] );
+	}
+
+	public function test_ttfb_flag_worse_leaves_overall_unchanged(): void {
+		Lab::load_rows(
+			array(
+				'daily' => array(
+					$this->row( 40, 'phone', array( 'b4' => 70, 'l3' => 70 ) ),
+					$this->row( 5, 'phone', array( 'b7' => 70, 'l3' => 70 ) ),
+				),
+			)
+		);
+		$figures = Stats::figures( 'template', 'single:post', 28, 'all' );
+		$this->assertSame( 'worse', $figures['metrics']['ttfb']['flag'] );
+		$this->assertSame( 'good', $figures['overall'] );
+	}
+
 	public function test_better_flag(): void {
 		Lab::load_rows( array( 'daily' => array( $this->row( 40, 'phone', array( 'l9' => 30 ) ), $this->row( 5, 'phone', array( 'l2' => 30 ) ) ) ) );
 		$this->assertSame( 'better', Stats::figures( 'site', '', 28, 'all' )['metrics']['lcp']['flag'] );

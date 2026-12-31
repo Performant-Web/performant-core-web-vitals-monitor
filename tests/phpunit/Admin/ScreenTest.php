@@ -71,6 +71,30 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Good 80%, Needs improvement 20%, Poor 0%', $html );
 		$this->assertStringContainsString( 'Not enough visits yet (0 of 20)', $html );
 		$this->assertStringContainsString( '0.01', $html );
+		$this->assertSame( 5, substr_count( $html, 'class="perfvitals-card"' ) );
+		$this->assertStringContainsString( 'Time to First Byte (TTFB)', $html );
+		$this->assertStringContainsString( 'First Contentful Paint (FCP)', $html );
+		$this->assertStringContainsString( 'Also measured: they help explain a slow LCP.', $html );
+	}
+
+	public function test_ttfb_thin_card_and_table_columns() {
+		Lab::load_rows(
+			array(
+				'daily' => array(
+					array(
+						'days_ago' => 3,
+						'page_key' => 'post:1',
+						'template' => 'single:post',
+						'device'   => 'phone',
+						'counts'   => array( 'b3' => 19 ),
+					),
+				),
+			)
+		);
+		$_GET = array();
+		$this->assertStringContainsString( 'Not enough visits yet (19 of 20)', Overview::html() );
+		$this->assertMatchesRegularExpression( '/CLS<\/th><th[^>]*>TTFB<\/th><th[^>]*>FCP<\/th>/', Report::templates_html() );
+		$this->assertMatchesRegularExpression( '/CLS<\/th><th[^>]*>TTFB<\/th><th[^>]*>FCP<\/th>/', Report::pages_html() );
 	}
 
 	public function test_flag_worse_and_thin() {
@@ -100,7 +124,7 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 28, Overview::window() );
 		$this->assertSame( 'all', Overview::device() );
 		$html = $this->overview( 'site-20', array( 'device' => 'desktop' ) );
-		$this->assertSame( 6, substr_count( $html, 'Not enough visits yet (0 of 20)' ) ); // Three cards and three chart labels.
+		$this->assertSame( 8, substr_count( $html, 'Not enough visits yet (0 of 20)' ) ); // Five cards and three chart labels.
 	}
 
 	public function test_empty_states() {
@@ -130,7 +154,7 @@ class ScreenTest extends WP_UnitTestCase {
 		);
 		$_GET = array( 'window' => '7' );
 		$this->assertStringContainsString( 'Measuring is off.', Screen::switch_html() );
-		$this->assertSame( 6, substr_count( Overview::html(), 'Not enough visits yet (0 of 20)' ) ); // Three cards and three chart labels.
+		$this->assertSame( 8, substr_count( Overview::html(), 'Not enough visits yet (0 of 20)' ) ); // Five cards and three chart labels.
 	}
 
 	public function test_overview_query_budget() {

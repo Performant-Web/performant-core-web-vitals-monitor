@@ -48,6 +48,8 @@ test.describe( 'Screen', () => {
 	test( 'the Overview shows the site cards and the Device filter is kept', async ( { admin, page } ) => {
 		testsCli( 'wp eval-file wp-content/plugins/performant-core-web-vitals-monitor/tests/fixtures/vitals/load.php site-20' );
 		await admin.visitAdminPage( SCREEN );
+		await expect( page.locator( '.perfvitals-card' ) ).toHaveCount( 5 );
+		await expect( page.locator( '.perfvitals-card h3' ).nth( 3 ) ).toHaveText( 'Time to First Byte (TTFB)' );
 		const card = page.locator( '.perfvitals-card' ).first();
 		await expect( card ).toContainText( '2.4 s' );
 		await expect( card ).toContainText( 'Good' );

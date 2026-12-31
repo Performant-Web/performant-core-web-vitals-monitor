@@ -17,9 +17,11 @@ use Performant\CoreWebVitalsMonitor\Store;
 final class Overview {
 
 	const TITLES = array(
-		'lcp' => 'Largest Contentful Paint (LCP)',
-		'inp' => 'Interaction to Next Paint (INP)',
-		'cls' => 'Cumulative Layout Shift (CLS)',
+		'lcp'  => 'Largest Contentful Paint (LCP)',
+		'inp'  => 'Interaction to Next Paint (INP)',
+		'cls'  => 'Cumulative Layout Shift (CLS)',
+		'ttfb' => 'Time to First Byte (TTFB)',
+		'fcp'  => 'First Contentful Paint (FCP)',
 	);
 
 	/**
@@ -96,6 +98,9 @@ final class Overview {
 		$figures = Stats::figures( 'site', '', $window, self::device() );
 		$out     = '<div class="perfvitals-cards">';
 		foreach ( self::TITLES as $metric => $title ) {
+			if ( 'ttfb' === $metric ) {
+				$out .= '</div><p>' . esc_html__( 'Also measured: they help explain a slow LCP.', 'performant-core-web-vitals-monitor' ) . '</p><div class="perfvitals-cards">';
+			}
 			$out .= self::card( $metric, $title, $figures['metrics'][ $metric ], $window );
 		}
 		$out .= '</div>';
