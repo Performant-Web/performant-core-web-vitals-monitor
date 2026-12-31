@@ -9,6 +9,7 @@ namespace Performant\CoreWebVitalsMonitor\Tests;
 
 use Performant\CoreWebVitalsMonitor\Core\Jobs;
 use Performant\CoreWebVitalsMonitor\Crux\Saved;
+use Performant\CoreWebVitalsMonitor\Jobs\CruxWeekly;
 use Performant\CoreWebVitalsMonitor\Jobs\Summary as JobsSummary;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\CruxLab;
@@ -58,7 +59,7 @@ class RestTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$answer = $this->post( '/settings', array( 'summary' => 1, 'summary_worse_only' => 1 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$this->assertSame( 200, $answer->get_status() );
-		$this->assertSame( array( 'keep_data', 'wait_consent', 'summary', 'summary_worse_only' ), array_keys( $answer->get_data() ) );
+		$this->assertSame( array( 'keep_data', 'wait_consent', 'summary', 'summary_worse_only', 'crux_weekly' ), array_keys( $answer->get_data() ) );
 		$this->assertTrue( $answer->get_data()['summary'] );
 		$this->assertSame( '1', get_option( 'perfvitals_summary' ) );
 		$this->assertSame( '1', get_option( 'perfvitals_summary_worse_only' ) );
@@ -82,6 +83,42 @@ class RestTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$this->assertSame( 403, $this->post( '/settings', array( 'summary' => 1 ) )->get_status() );
 		$this->assertFalse( get_option( 'perfvitals_summary', false ) );
+	}
+
+	public function test_settings_crux_weekly_schedules_and_unschedules() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		Saved::store_key( self::KEY );
+		$answer = $this->post( '/settings', array( 'crux_weekly' => 1 ) );
+		$this->assertSame( 200, $answer->get_status() );
+		$this->assertTrue( $answer->get_data()['crux_weekly'] );
+		$this->assertSame( '1', get_option( CruxWeekly::OPTION ) );
+		$next = Jobs::status( CruxWeekly::NAME )['scheduled'];
+		$this->assertNotNull( $next );
+		$this->assertGreaterThan( time() + WEEK_IN_SECONDS - 60, $next );
+		$this->assertSame( array(), CruxLab::calls() );
+
+		$this->post( '/settings', array( 'crux_weekly' => 0 ) );
+		$this->assertSame( '0', get_option( CruxWeekly::OPTION ) );
+		$this->assertNull( Jobs::status( CruxWeekly::NAME )['scheduled'] );
+	}
+
+	public function test_settings_crux_weekly_needs_a_key_a_flag_and_an_admin() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$no_key = $this->post( '/settings', array( 'crux_weekly' => 1 ) );
+		$this->assertSame( 409, $no_key->get_status() );
+		$this->assertSame( 'perfvitals_no_key', $no_key->as_error()->get_error_code() );
+		$this->assertFalse( get_option( CruxWeekly::OPTION, false ) );
+		$this->assertNull( Jobs::status( CruxWeekly::NAME )['scheduled'] );
+
+		Saved::store_key( self::KEY );
+		$bad = $this->post( '/settings', array( 'crux_weekly' => 2 ) );
+		$this->assertSame( 400, $bad->get_status() );
+		$this->assertSame( 'perfvitals_bad_request', $bad->as_error()->get_error_code() );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertSame( 403, $this->post( '/settings', array( 'crux_weekly' => 1 ) )->get_status() );
+		$this->assertFalse( get_option( CruxWeekly::OPTION, false ) );
+		$this->assertNull( Jobs::status( CruxWeekly::NAME )['scheduled'] );
 	}
 
 	/**

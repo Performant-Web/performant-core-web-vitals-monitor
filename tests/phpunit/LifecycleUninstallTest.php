@@ -85,17 +85,19 @@ class LifecycleUninstallTest extends WP_UnitTestCase {
 		Lifecycle::uninstall_site();
 	}
 
-	public function test_summary_options_go_with_or_without_keep_data() {
+	public function test_summary_and_weekly_refresh_options_go_with_or_without_keep_data() {
 		foreach ( array( false, true ) as $keep ) {
 			$this->set_everything();
 			update_option( 'perfvitals_summary', '1', false );
 			update_option( 'perfvitals_summary_worse_only', '1', false );
+			update_option( 'perfvitals_crux_weekly', '1', false );
 			if ( $keep ) {
 				update_option( 'perfvitals_keep_data', '1' );
 			}
 			Lifecycle::uninstall_site();
 			$this->assertFalse( get_option( 'perfvitals_summary', false ) );
 			$this->assertFalse( get_option( 'perfvitals_summary_worse_only', false ) );
+			$this->assertFalse( get_option( 'perfvitals_crux_weekly', false ) );
 		}
 		Lifecycle::uninstall_site( true );
 	}

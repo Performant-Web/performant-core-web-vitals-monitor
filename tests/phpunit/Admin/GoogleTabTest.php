@@ -56,6 +56,21 @@ class GoogleTabTest extends WP_UnitTestCase {
 		return $figures;
 	}
 
+	public function test_the_weekly_refresh_box_shows_only_while_connected(): void {
+		$this->assertStringNotContainsString( 'name="crux_weekly"', GoogleTab::html() );
+
+		Saved::store_key( self::KEY );
+		$html = GoogleTab::html();
+		$this->assertStringContainsString( 'name="crux_weekly"', $html );
+		$this->assertStringContainsString( esc_html( "Refresh the site's figures once a week" ), $html );
+		$this->assertStringContainsString( 'Single pages are asked only when you press Ask Google about this page.', $html );
+		$this->assertStringNotContainsString( "checked='checked'", $html );
+		$this->assertLessThan( strpos( $html, 'name="crux_weekly"' ), strpos( $html, 'perfvitals-google-refresh' ) );
+
+		update_option( 'perfvitals_crux_weekly', '1', false );
+		$this->assertStringContainsString( "checked='checked'", GoogleTab::html() );
+	}
+
 	public function test_no_key_shows_the_field_and_the_instructions(): void {
 		$html = GoogleTab::html();
 		$this->assertStringContainsString( 'id="perfvitals-google-key"', $html );

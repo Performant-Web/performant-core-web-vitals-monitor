@@ -12,6 +12,7 @@ use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Crux\Client;
 use Performant\CoreWebVitalsMonitor\Crux\Routes;
 use Performant\CoreWebVitalsMonitor\Crux\Saved;
+use Performant\CoreWebVitalsMonitor\Jobs\CruxWeekly;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 
 /**
@@ -124,7 +125,21 @@ final class GoogleTab {
 		}
 		$out .= self::honesty_html() . '<p>' . esc_html__( 'Google counts Chrome users over 28 days. This site counts every browser that can report a figure.', 'performant-core-web-vitals-monitor' ) . '</p>';
 		return $out . '<p><button type="button" class="button button-primary" id="perfvitals-google-refresh">' . esc_html__( "Refresh Google's figures", 'performant-core-web-vitals-monitor' ) . '</button> '
-			. '<button type="button" class="button" id="perfvitals-google-disconnect">' . esc_html__( 'Disconnect', 'performant-core-web-vitals-monitor' ) . '</button></p>';
+			. '<button type="button" class="button" id="perfvitals-google-disconnect">' . esc_html__( 'Disconnect', 'performant-core-web-vitals-monitor' ) . '</button></p>'
+			. self::weekly_html();
+	}
+
+	/**
+	 * The weekly refresh box under Refresh (SPEC F15), saved by the settings form. Shown only while connected.
+	 */
+	private static function weekly_html(): string {
+		return '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="perfvitals-crux-weekly">'
+			. '<input type="hidden" name="action" value="perfvitals_settings"><input type="hidden" name="form" value="crux_weekly">'
+			. wp_nonce_field( 'perfvitals_settings', '_wpnonce', true, false )
+			. '<p><label><input type="checkbox" name="crux_weekly" value="1"' . checked( CruxWeekly::on(), true, false ) . '> '
+			. esc_html__( "Refresh the site's figures once a week", 'performant-core-web-vitals-monitor' ) . '</label><br>'
+			. esc_html__( "Once a week this site sends Google the key and this site's address, as Refresh does. Single pages are asked only when you press Ask Google about this page.", 'performant-core-web-vitals-monitor' ) . '</p>'
+			. '<p><button type="submit" class="button">' . esc_html__( 'Save', 'performant-core-web-vitals-monitor' ) . '</button></p></form>';
 	}
 
 	/**

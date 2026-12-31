@@ -64,7 +64,7 @@ final class Status {
 		$daily  = (int) ( $state['daily_finished_at'] ?? 0 );
 		$sent   = (int) ( $state['summary_sent_at'] ?? 0 );
 		$jobs   = array();
-		foreach ( array( 'PauseCheck', 'Daily', 'Record', 'Summary' ) as $job ) {
+		foreach ( array( 'PauseCheck', 'Daily', 'Record', 'Summary', 'CruxWeekly' ) as $job ) {
 			$status = Core\Jobs::status( $job );
 			$next   = null !== $status['scheduled'] ? gmdate( 'Y-m-d H:i', $status['scheduled'] ) . ' UTC' : 'none';
 			$jobs[] = $job . ': ' . $status['runner'] . ', next ' . $next;
@@ -82,6 +82,7 @@ final class Status {
 			'Daily tidy-up last finished' => $daily > 0 ? gmdate( 'Y-m-d', $daily ) : 'never',
 			'Weekly summary'              => Jobs\Summary::on() ? 'on' : 'off',
 			'Last summary sent'           => $sent > 0 ? gmdate( 'Y-m-d', $sent ) : 'never',
+			'Weekly Google refresh'       => Jobs\CruxWeekly::on() ? 'on' : 'off',
 			'Jobs'                        => implode( '; ', $jobs ),
 			'Table'                       => is_string( $state['table_error'] ?? null ) && '' !== $state['table_error'] ? $state['table_error'] : 'ok',
 		);

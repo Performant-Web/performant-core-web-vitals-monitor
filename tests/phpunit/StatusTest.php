@@ -200,7 +200,7 @@ class StatusTest extends WP_UnitTestCase {
 		}
 		$d = Status::diagnostics();
 		$this->assertSame(
-			array( 'Measuring', 'Share of visits measured', 'Paused today', 'Measurement rows', 'Samples in the last 28 days', 'Last Test', 'Changes recorded', 'Google', "Google's last answer", 'Daily tidy-up last finished', 'Weekly summary', 'Last summary sent', 'Jobs', 'Table' ),
+			array( 'Measuring', 'Share of visits measured', 'Paused today', 'Measurement rows', 'Samples in the last 28 days', 'Last Test', 'Changes recorded', 'Google', "Google's last answer", 'Daily tidy-up last finished', 'Weekly summary', 'Last summary sent', 'Weekly Google refresh', 'Jobs', 'Table' ),
 			array_keys( $d )
 		);
 		$this->assertSame( 'on', $d['Measuring'] );
@@ -223,6 +223,19 @@ class StatusTest extends WP_UnitTestCase {
 		$this->assertSame( '2026-12-28', $d['Last summary sent'] );
 		Lifecycle::update_state( array( 'summary_sent_at' => null ) );
 		delete_option( 'perfvitals_summary' );
+	}
+
+	public function test_diagnostics_name_the_weekly_google_refresh_and_never_the_key(): void {
+		$key = 'FAKEKEY-perfvitals-status-0123456789';
+		update_option( 'perfvitals_crux_key', $key, false );
+		$this->assertSame( 'off', Status::diagnostics()['Weekly Google refresh'] );
+		update_option( 'perfvitals_crux_weekly', '1', false );
+		$d = Status::diagnostics();
+		$this->assertSame( 'on', $d['Weekly Google refresh'] );
+		$this->assertStringContainsString( 'CruxWeekly', $d['Jobs'] );
+		$this->assertStringNotContainsString( $key, (string) wp_json_encode( $d ) );
+		delete_option( 'perfvitals_crux_weekly' );
+		delete_option( 'perfvitals_crux_key' );
 	}
 
 	public function test_google_refused_is_red_with_the_three_fixes(): void {

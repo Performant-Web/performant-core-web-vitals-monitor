@@ -14,6 +14,7 @@ use Performant\CoreWebVitalsMonitor\Core\Jobs;
 use Performant\CoreWebVitalsMonitor\Crux\Saved;
 use Performant\CoreWebVitalsMonitor\Jobs\Daily;
 use Performant\CoreWebVitalsMonitor\Jobs\PauseCheck;
+use Performant\CoreWebVitalsMonitor\Jobs\CruxWeekly;
 use Performant\CoreWebVitalsMonitor\Jobs\Summary as SummaryJob;
 
 /**
@@ -71,6 +72,7 @@ final class Lifecycle {
 		'perfvitals_jobs',
 		'perfvitals_summary',
 		'perfvitals_summary_worse_only',
+		'perfvitals_crux_weekly',
 	);
 
 	/**
@@ -309,6 +311,9 @@ final class Lifecycle {
 		}
 		if ( SummaryJob::on() ) {
 			SummaryJob::schedule();
+		}
+		if ( CruxWeekly::on() && Saved::connected() ) {
+			CruxWeekly::schedule();
 		}
 	}
 
