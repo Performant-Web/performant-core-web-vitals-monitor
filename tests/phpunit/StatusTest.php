@@ -230,9 +230,13 @@ class StatusTest extends WP_UnitTestCase {
 		update_option( 'perfvitals_crux_key', $key, false );
 		$this->assertSame( 'off', Status::diagnostics()['Weekly Google refresh'] );
 		update_option( 'perfvitals_crux_weekly', '1', false );
+		\Performant\CoreWebVitalsMonitor\Core\Jobs::use_runner( 'wp-cron' );
+		\Performant\CoreWebVitalsMonitor\Jobs\CruxWeekly::schedule();
 		$d = Status::diagnostics();
+		\Performant\CoreWebVitalsMonitor\Jobs\CruxWeekly::unschedule();
+		\Performant\CoreWebVitalsMonitor\Core\Jobs::use_runner( null );
 		$this->assertSame( 'on', $d['Weekly Google refresh'] );
-		$this->assertStringContainsString( 'CruxWeekly', $d['Jobs'] );
+		$this->assertStringContainsString( 'CruxWeekly: wp-cron, next ' . gmdate( 'Y-m-d', time() + WEEK_IN_SECONDS ), $d['Jobs'] );
 		$this->assertStringNotContainsString( $key, (string) wp_json_encode( $d ) );
 		delete_option( 'perfvitals_crux_weekly' );
 		delete_option( 'perfvitals_crux_key' );
