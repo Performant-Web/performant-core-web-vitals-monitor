@@ -75,6 +75,8 @@ class CruxWeeklyTest extends WP_UnitTestCase {
 		CruxWeekly::run();
 
 		$this->assertSame( array(), CruxLab::calls() );
+		// Without the check, Refresh would still log a no_key event: the run must leave no trace at all.
+		$this->assertSame( array(), Events::recent( 100 ) );
 	}
 
 	/**
