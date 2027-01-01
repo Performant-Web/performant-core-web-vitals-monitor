@@ -12,7 +12,6 @@ use Performant\CoreWebVitalsMonitor\Admin\ChangesTab;
 use Performant\CoreWebVitalsMonitor\Admin\Report;
 use Performant\CoreWebVitalsMonitor\Admin\Screen;
 use Performant\CoreWebVitalsMonitor\Changes\Log;
-use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Sampling;
 use Performant\CoreWebVitalsMonitor\Store;
@@ -631,103 +630,6 @@ class ScreenTest extends WP_UnitTestCase {
 		);
 		$this->expectExceptionMessage( '403' );
 		Screen::render();
-	}
-
-	/**
-	 * POST to the clear handler and return where it redirected, or the HTTP status it died with.
-	 *
-	 * @param array<string,string> $post  The form.
-	 * @param string               $role  The user's role.
-	 * @param bool                 $nonce Whether to send a good nonce.
-	 */
-	private function post_clear_with( array $post, string $role = 'administrator', bool $nonce = true ): string {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
-		$_POST    = $post + array( '_wpnonce' => $nonce ? wp_create_nonce( 'perfvitals_clear' ) : 'wrong' );
-		$_REQUEST = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$redirect = static function ( $location ) {
-			throw new \RuntimeException( $location ); // phpcs:ignore WordPress.Security.EscapeOutput
-		};
-		add_filter( 'wp_redirect', $redirect );
-		add_filter( 'wp_die_handler', array( $this, 'die_handler' ) );
-		try {
-			Screen::post_clear();
-			return 'no answer';
-		} catch ( \RuntimeException $e ) {
-			return $e->getMessage();
-		} finally {
-			remove_filter( 'wp_redirect', $redirect );
-			remove_filter( 'wp_die_handler', array( $this, 'die_handler' ) );
-			$_POST    = array();
-			$_REQUEST = array();
-		}
-	}
-
-	public function test_clear_empties_the_measurements_and_keeps_the_rest() {
-		global $wpdb;
-		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
-		Lab::load( 'site-20' );
-		Log::add_note( gmdate( 'Y-m-d' ), 'a note' );
-		update_option( 'perfvitals_measuring', '1' );
-		update_option( 'perfvitals_crux_pages', array( 'saved' => 'figure' ) );
-		Lifecycle::update_state( array( 'rowcap_deleted' => 5 ) );
-		$changes = static fn (): array => $wpdb->get_results( 'SELECT * FROM ' . Lifecycle::table( 'changes' ), ARRAY_A ); // phpcs:ignore WordPress.DB
-		$before  = $changes();
-		$rows    = Store::count_rows();
-		$this->assertGreaterThan( 0, $rows );
-		$this->assertNotSame( '', Screen::clear_button_html() );
-
-		$this->assertSame( '400', $this->post_clear_with( array() ) );
-		$this->assertSame( $rows, Store::count_rows() );
-		$this->assertSame( '403', $this->post_clear_with( array( 'confirm' => '1' ), 'administrator', false ) );
-		$this->assertSame( '403', $this->post_clear_with( array( 'confirm' => '1' ), 'subscriber' ) );
-		$this->assertSame( $rows, Store::count_rows() );
-
-		$location = $this->post_clear_with( array( 'confirm' => '1' ) );
-		$this->assertStringContainsString( 'perfvitals_clear=done', $location );
-		$this->assertStringContainsString( 'tab=overview', $location );
-		$this->assertSame( 0, Store::count_rows() );
-		$this->assertSame( $before, $changes() );
-		$this->assertSame( '1', get_option( 'perfvitals_measuring' ) );
-		$this->assertSame( array( 'saved' => 'figure' ), get_option( 'perfvitals_crux_pages' ) );
-		$state = Lifecycle::state();
-		$this->assertArrayNotHasKey( 'rowcap_deleted', $state );
-		$this->assertGreaterThan( time() - 60, $state['cleared_at'] );
-		$event = Events::recent( 1, 'event' )[0];
-		$this->assertSame( array( 'measurements_cleared', $rows ), array( $event['type'], $event['data']['rows'] ) );
-
-		$this->assertSame( '', Screen::clear_button_html() );
-		$this->assertStringContainsString( 'perfvitals_clear=none', $this->post_clear_with( array( 'confirm' => '1' ) ) );
-		$_GET = array( 'perfvitals_clear' => 'done' );
-		$this->assertStringContainsString( 'Measurements cleared.', Screen::clear_notice_html() );
-	}
-
-	public function test_clear_confirm_step_names_the_row_count() {
-		require_once dirname( __DIR__, 2 ) . '/fixtures/vitals/Lab.php';
-		Lab::load( 'site-20' );
-		$_GET = array( 'tab' => 'pages' );
-		$this->assertSame( '', Screen::clear_confirm_html() );
-		$this->assertStringContainsString( 'confirm_clear=1', Screen::clear_button_html() );
-		$this->assertStringContainsString( 'tab=pages', Screen::clear_button_html() );
-		$_GET = array(
-			'tab'           => 'pages',
-			'confirm_clear' => '1',
-		);
-		$html = Screen::clear_confirm_html();
-		$this->assertStringContainsString( 'Delete all ' . number_format_i18n( Store::count_rows() ) . ' measurement rows?', $html );
-		$this->assertStringContainsString( 'name="action" value="perfvitals_clear"', $html );
-		$this->assertStringContainsString( 'name="confirm" value="1"', $html );
-		$this->assertStringContainsString( 'Yes, clear measurements', $html );
-		$this->assertStringContainsString( 'Cancel', $html );
-	}
-
-	public function test_clear_with_a_missing_table_answers_500() {
-		global $wpdb;
-		$wpdb->query( 'DROP TABLE IF EXISTS `' . Lifecycle::table( 'daily' ) . '`' ); // phpcs:ignore WordPress.DB
-		try {
-			$this->assertSame( '500', $this->post_clear_with( array( 'confirm' => '1' ) ) );
-		} finally {
-			Lifecycle::install();
-		}
 	}
 
 	public function die_handler() {

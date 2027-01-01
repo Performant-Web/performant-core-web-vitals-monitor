@@ -31,7 +31,7 @@ class ReadmeTest extends WP_UnitTestCase {
 			'summary_fail' => array( 'The last summary could not be sent (', 'src/Admin/Overview.php' ),
 			'summary_box'  => array( 'Email me a weekly summary', 'src/Admin/Overview.php' ),
 			'summary_only' => array( 'Only when a figure got worse', 'src/Admin/Overview.php' ),
-			'clear_button' => array( 'Clear measurements…', 'src/Admin/Screen.php' ),
+			'clear_button' => array( 'Clear measurements…', 'src/Admin/Clear.php' ),
 			'crux_weekly'  => array( "Refresh the site's figures once a week", 'src/Admin/GoogleTab.php' ),
 			'ttfb_name'    => array( 'Time to First Byte (TTFB)', 'src/Admin/Overview.php' ),
 		);

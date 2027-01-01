@@ -12,6 +12,7 @@ namespace Performant\CoreWebVitalsMonitor\Tests;
 use DateTimeImmutable;
 use Performant\CoreWebVitalsMonitor\Changes\Log;
 use Performant\CoreWebVitalsMonitor\Cli;
+use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Crux\Saved;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Sampling;
@@ -300,6 +301,21 @@ class CliTest extends WP_UnitTestCase {
 		global $wpdb;
 		$wpdb->query( 'DROP TABLE IF EXISTS `' . Lifecycle::table( 'daily' ) . '`' ); // phpcs:ignore WordPress.DB
 		$this->assertSame( 1, $this->run_cli( 'clear', array(), array( 'yes' => true ) ) );
+	}
+
+	public function test_clear_truncate_failure_exits_1(): void {
+		Lab::load_rows( array() );
+		Store::add_sample( Sampling::today(), 'a', 'front', 'phone', array( 'l' => 1 ) );
+		$break = static fn ( $sql ) => 0 === strpos( $sql, 'TRUNCATE' ) ? 'TRUNCATE NOT A TABLE' : $sql;
+		add_filter( 'query', $break );
+		try {
+			$this->assertSame( 1, $this->run_cli( 'clear', array(), array( 'yes' => true ) ) );
+		} finally {
+			remove_filter( 'query', $break );
+			global $wpdb;
+			$wpdb->query( 'DELETE FROM ' . Lifecycle::table( 'daily' ) ); // phpcs:ignore WordPress.DB
+		}
+		$this->assertSame( 'clear', Events::recent( 1, 'failure' )[0]['type'] );
 	}
 
 	public function test_changes_csv_has_results_and_notes(): void {
