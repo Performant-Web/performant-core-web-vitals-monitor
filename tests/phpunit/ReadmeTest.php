@@ -119,6 +119,17 @@ class ReadmeTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The Unreleased changelog describes the summary switch as on main, not as coming later (SPEC F14, issue #221).
+	 */
+	public function test_changelog_says_the_summary_switch_is_already_there(): void {
+		$readme  = (string) file_get_contents( dirname( __DIR__, 2 ) . '/readme.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$section = self::section( $readme, "= Unreleased =\n", "= 0.1.0 =\n" );
+		$this->assertStringNotContainsString( 'The switch itself comes in a later release.', $section, 'The switch shipped in #200.' );
+		$this->assertStringContainsString( 'Email me a weekly summary', $section, 'The changelog quotes the box label.' );
+		$this->assertStringContainsString( 'Only when a figure got worse', $section, 'The changelog quotes the worse-only box label.' );
+	}
+
+	/**
 	 * The text from $start up to the next $end after it.
 	 *
 	 * @param string $text  The readme.
