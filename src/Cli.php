@@ -257,7 +257,7 @@ final class Cli {
 		}
 		\WP_CLI::confirm( "Delete all {$rows} measurement rows?", $assoc_args );
 		try {
-			$deleted = Admin\Screen::clear_measurements();
+			$deleted = Admin\Clear::clear_measurements();
 		} catch ( \RuntimeException $e ) {
 			\WP_CLI::error( $e->getMessage() );
 			return;
