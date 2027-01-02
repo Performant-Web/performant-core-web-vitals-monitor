@@ -12,6 +12,7 @@ namespace Performant\CoreWebVitalsMonitor\Tests;
 
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Store;
+use Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab;
 use WP_UnitTestCase;
 
 /**
@@ -217,9 +218,23 @@ class StoreTest extends WP_UnitTestCase {
 		}
 		$before = $wpdb->num_queries;
 		$this->assertSame( 150, Store::clear() );
-		$this->assertLessThanOrEqual( 2, $wpdb->num_queries - $before );
+		$this->assertSame( 2, $wpdb->num_queries - $before );
 		$this->assertSame( array(), $this->rows() );
 		$this->assertTrue( Lifecycle::table_exists( $table ) );
+		$this->assertSame( 0, Store::clear() );
+	}
+
+	/**
+	 * SPEC F13 `large` criterion: clearing runs a fixed number of queries of ours whatever the row count.
+	 * Under SPEC F13 (a): one COUNT(*) for the log's n, then one TRUNCATE TABLE.
+	 */
+	public function test_clear_on_large_runs_a_fixed_number_of_queries(): void {
+		global $wpdb;
+		Lab::load( 'large' );
+		$before = $wpdb->num_queries;
+		$this->assertSame( 180000, Store::clear() );
+		$this->assertSame( 2, $wpdb->num_queries - $before );
+		$this->assertSame( array(), $this->rows() );
 		$this->assertSame( 0, Store::clear() );
 	}
 
