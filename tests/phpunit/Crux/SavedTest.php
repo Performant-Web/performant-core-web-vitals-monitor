@@ -7,13 +7,17 @@
 
 namespace Performant\CoreWebVitalsMonitor\Tests\Crux;
 
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+
 use Performant\CoreWebVitalsMonitor\Core\Events;
 use Performant\CoreWebVitalsMonitor\Crux\Client;
 use Performant\CoreWebVitalsMonitor\Core\Jobs;
 use Performant\CoreWebVitalsMonitor\Crux\Saved;
 use Performant\CoreWebVitalsMonitor\Jobs\CruxWeekly;
+use Performant\CoreWebVitalsMonitor\Jobs\Summary as SummaryJob;
 use Performant\CoreWebVitalsMonitor\Lifecycle;
 use Performant\CoreWebVitalsMonitor\Tests\Fixtures\CruxLab;
+use Performant\CoreWebVitalsMonitor\Tests\Fixtures\Lab;
 use WP_UnitTestCase;
 
 /**
@@ -99,6 +103,41 @@ class SavedTest extends WP_UnitTestCase {
 	public function test_history_without_periods_is_not_a_record(): void {
 		$this->assertNull( Saved::from_history( array( 'record' => array() ) ) );
 		$this->assertNull( Saved::from_record( array() ) );
+	}
+
+	public function test_the_key_appears_in_no_summary_email(): void {
+		Jobs::use_runner( 'wp-cron' );
+		Lifecycle::install();
+		Lab::load_rows(
+			array(
+				'daily' => array(
+					array( 'days_ago' => 3, 'page_key' => 'post:1', 'template' => 'single:post', 'device' => 'phone', 'counts' => array( 'l3' => 30 ) ),
+				),
+			)
+		);
+		update_option( 'perfvitals_summary', '1' );
+		update_option( 'perfvitals_summary_worse_only', '0' );
+		update_option( 'admin_email', 'owner@example.org' );
+		update_option( 'start_of_week', (int) wp_date( 'w' ) );
+		update_option( CruxWeekly::OPTION, '1', false );
+		Lifecycle::update_state( array( 'summary_sent_day' => null, 'summary_sent_at' => null, 'summary_failed_at' => null, 'failed_job' => null ) );
+		$mails = array();
+		$catch = static function ( $short, array $atts ) use ( &$mails ) {
+			$mails[] = $atts;
+			return true;
+		};
+		add_filter( 'pre_wp_mail', $catch, 10, 2 );
+
+		CruxLab::use( array( 'ok-origin', 'ok-history' ) );
+		Client::save_key( self::KEY );
+		CruxWeekly::run();
+		SummaryJob::run();
+
+		remove_filter( 'pre_wp_mail', $catch, 10 );
+		Jobs::use_runner( null );
+		$this->assertCount( 1, $mails, 'The summary must go out, or the test proves nothing.' );
+		$this->assertStringNotContainsString( self::KEY, (string) wp_json_encode( $mails ) );
+		$this->assertStringNotContainsString( self::KEY, (string) wp_json_encode( Events::recent( 100 ) ) );
 	}
 
 	public function test_disconnect_deletes_the_weekly_refresh_and_its_schedule(): void {
