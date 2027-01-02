@@ -9,6 +9,7 @@ namespace Performant\CoreWebVitalsMonitor\Tests\Admin;
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 
+use Performant\CoreWebVitalsMonitor\Buckets;
 use Performant\CoreWebVitalsMonitor\Admin\Export;
 use Performant\CoreWebVitalsMonitor\Admin\Overview;
 use Performant\CoreWebVitalsMonitor\Admin\ChangesTab;
@@ -111,6 +112,12 @@ class LargeScreenTest extends WP_UnitTestCase {
 			fwrite( STDERR, sprintf( "\n  large: %-20s %2d queries of ours, %6.1f ms", $name, $queries, $ms ) );
 			$this->assertNotSame( '', $html, $name );
 			$this->assertGreaterThan( 0, $queries, $name . ': the count must see the render\'s queries.' );
+			if ( str_starts_with( $name, 'Overview' ) ) {
+				foreach ( array( 'ttfb', 'fcp' ) as $metric ) {
+					$this->assertStringContainsString( Overview::TITLES[ $metric ], $html, $name . ': the card for ' . $metric . ' is missing.' );
+				}
+				$this->assertStringNotContainsString( 'Not enough visits yet', $html, $name . ': a card has too few visits.' );
+			}
 			if ( 'Pages, page 20' === $name ) {
 				$this->assertStringContainsString( 'Page 20 of 20', $html );
 			}
@@ -147,6 +154,7 @@ class LargeScreenTest extends WP_UnitTestCase {
 		list( $queries, $ms, $html ) = $this->measure( $render, array() );
 		fwrite( STDERR, sprintf( "\n  large: %-20s %2d queries of ours, %6.1f ms", 'Chart, one page', $queries, $ms ) );
 		$this->assertStringContainsString( '<svg', $html, 'The chart must draw, not show an empty state.' );
+		$this->assertSame( count( Buckets::PREFIXES ), substr_count( $html, 'class="perfvitals-line"' ), 'The chart must draw a series for each of the five metrics.' );
 		$this->assertGreaterThan( 0, $queries, 'The count must see the render\'s queries.' );
 		$this->assertLessThanOrEqual( self::BUDGET, $queries, 'The chart page is over the budget of ' . self::BUDGET . ' queries of ours.' );
 	}
@@ -170,6 +178,12 @@ class LargeScreenTest extends WP_UnitTestCase {
 		fwrite( STDERR, sprintf( "\n  large: %-20s %2d queries of ours, %6.1f ms, %d rows", 'Pages CSV', $queries, $ms, $rows ) );
 		$this->assertGreaterThan( 0, $rows, 'The CSV must have rows.' );
 		$this->assertLessThanOrEqual( 1000, $rows, 'The CSV is over 1,000 rows.' );
+		$lines  = array_values( array_filter( explode( "\n", trim( $text ) ) ) );
+		$header = str_getcsv( $lines[0] );
+		$this->assertCount( 19, $header, 'The CSV header must have the 19 columns.' );
+		$first = array_combine( $header, str_getcsv( $lines[1] ) );
+		$this->assertNotSame( '', $first['ttfb_p75'], 'The first row has no TTFB figure.' );
+		$this->assertNotSame( '', $first['fcp_p75'], 'The first row has no FCP figure.' );
 		$this->assertLessThanOrEqual( self::BUDGET, $queries, 'The CSV is over the budget of ' . self::BUDGET . ' queries of ours.' );
 		$this->assertSame( array(), $writes, 'The CSV must write nothing of ours.' );
 	}
