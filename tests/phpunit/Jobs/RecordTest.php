@@ -20,15 +20,25 @@ class RecordTest extends WP_UnitTestCase {
 
 	public function set_up() {
 		parent::set_up();
-		Jobs::use_runner( 'wp-cron' );
+		global $wpdb;
+		// Real tables: the test renames one, and MySQL cannot rename a temporary table.
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		Lifecycle::install();
+		add_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		Jobs::use_runner( 'wp-cron' );
 		Lifecycle::update_state( array( 'failed_job' => null ) );
 		Record::register();
 	}
 
 	public function tear_down() {
+		global $wpdb;
 		Jobs::unschedule_all();
 		Jobs::use_runner( null );
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		foreach ( array( Lifecycle::table( 'changes' ), Lifecycle::table( 'daily' ) ) as $table ) {
+			$wpdb->query( "DROP TABLE IF EXISTS `{$table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+		add_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		parent::tear_down();
 	}
 
