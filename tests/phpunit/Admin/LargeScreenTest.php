@@ -179,9 +179,9 @@ class LargeScreenTest extends WP_UnitTestCase {
 		$this->assertGreaterThan( 0, $rows, 'The CSV must have rows.' );
 		$this->assertLessThanOrEqual( 1000, $rows, 'The CSV is over 1,000 rows.' );
 		$lines  = array_values( array_filter( explode( "\n", trim( $text ) ) ) );
-		$header = str_getcsv( $lines[0] );
+		$header = str_getcsv( $lines[0], ',', '"', '' );
 		$this->assertCount( 19, $header, 'The CSV header must have the 19 columns.' );
-		$first = array_combine( $header, str_getcsv( $lines[1] ) );
+		$first = array_combine( $header, str_getcsv( $lines[1], ',', '"', '' ) );
 		$this->assertNotSame( '', $first['ttfb_p75'], 'The first row has no TTFB figure.' );
 		$this->assertNotSame( '', $first['fcp_p75'], 'The first row has no FCP figure.' );
 		$this->assertLessThanOrEqual( self::BUDGET, $queries, 'The CSV is over the budget of ' . self::BUDGET . ' queries of ours.' );
