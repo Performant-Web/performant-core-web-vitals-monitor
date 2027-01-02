@@ -534,7 +534,7 @@ Empty and error states: as F2 and F4. A row with no TTFB or FCP counts (made bef
 **F13 Clear measurements (v0.3).** Code: `Store` (`clear()`), `Admin\Clear` (the button, the confirm step, the `admin_post_perfvitals_clear` handler), `Status`, `Cli`.
 
 - **The button.** At the foot of the screen, every tab, beside "Keep data when the plugin is deleted": **Clear measurements…**, shown only when the measurements table has rows. It opens a confirm step on the same screen (`confirm_clear=1`, rendered by the server, no script): "Delete all <n> measurement rows? The change log, your notes, Google's figures and the settings stay. This can't be undone." with **Yes, clear measurements** (a POST to `admin-post.php?action=perfvitals_clear` with a nonce and `confirm=1`) and **Cancel**.
-- **The handler** checks the capability, the nonce and `confirm=1`, then `Store::clear()` empties the measurements table with one `TRUNCATE TABLE` (one query, whatever the row count; Must never 8). It writes one event-log entry ("Measurements cleared: n rows"), records `cleared_at` in `perfvitals_state`, removes the row-cap flag (`rowcap_deleted`), and returns to the Overview with "Measurements cleared." Measuring, the rate, the paused day, the secret, the change log, notes, Google's key and figures and every option stay.
+- **The handler** checks the capability, the nonce and `confirm=1`, then `Store::clear()` empties the measurements table: two queries of ours on the table, whatever the row count, a `COUNT(*)` for the log's n, then one `TRUNCATE TABLE` (Must never 8: neither deletes row by row). It writes one event-log entry ("Measurements cleared: n rows"), records `cleared_at` in `perfvitals_state`, removes the row-cap flag (`rowcap_deleted`), and returns to the Overview with "Measurements cleared." Measuring, the rate, the paused day, the secret, the change log, notes, Google's key and figures and every option stay.
 - **Status.** The "No visit has been measured since <date>" line of F8 counts from the later of `measuring_since` and `cleared_at`, and names that date when the table is empty.
 - **WP-CLI:** `wp performant-vitals clear [--yes]` asks "Delete all <n> measurement rows?" unless `--yes`, prints "Deleted <n> measurement rows.", and exits 0; it exits 1 when the table is missing or the network is cleaned (§14), and exits 0 with "Nothing to clear." when the table is empty.
 - **Errors.** No rows: the button is not shown, and a hand-made POST returns with "Nothing to clear." A missing table: the red status line, and the handler answers 500 "The plugin's tables could not be created." No or wrong nonce, or `confirm` missing: 403 or 400, with nothing deleted. A subscriber or logged-out visitor: 403. Multisite: this site only.
@@ -543,7 +543,7 @@ Out of scope: deleting part of the data (a day, a page, a template); clearing th
 
 - [ ] Given scenario `site-20`, when the button is pressed and confirmed, then the measurements table is empty, the change log, notes, Google options, secret and settings are as before, one event-log entry reads "Measurements cleared: n rows", and the Overview shows "Measurements cleared."
 - [ ] Given the confirm step, then it names the row count and the text above, and "Cancel" deletes nothing.
-- [ ] Given scenario `large`, then clearing runs one query of ours on the table, whatever the row count.
+- [ ] Given scenario `large`, then clearing runs two queries of ours on the table (a `COUNT(*)`, then one `TRUNCATE TABLE`), whatever the row count.
 - [ ] Given an empty table, then the button is not shown, a hand-made POST returns "Nothing to clear.", and `wp performant-vitals clear` prints it and exits 0.
 - [ ] Given no nonce, a wrong nonce or no `confirm`, then nothing is deleted and the answer is 403 or 400; given a subscriber or a logged-out visitor, 403.
 - [ ] Given the table is missing, then the handler answers 500 and the CLI exits 1.
@@ -752,7 +752,7 @@ The plugin's own code uses no transient.
 | The script with TTFB and FCP (F12) | `vitals.js` 4,096 bytes or less gzipped (§15, question 11); the message 512 bytes or less; the config tag, the collect request and the page load as above | the build's size check; the perf job |
 | The collect request with `b` and `f` | still exactly 1 query of ours when a sample is stored, 0 when dropped | a test on that request |
 | Our screen, any tab, and the chart for one page, with the 24 new columns | 10 queries of ours or fewer; under 500 ms server time (nightly); Download CSV as in v0.2 | scenario `large` |
-| Clear measurements (F13) | 1 query of ours on the table (`TRUNCATE`), whatever the row count; no HTTP request | a test on that request |
+| Clear measurements (F13) | 2 queries of ours on the table (`COUNT(*)`, then `TRUNCATE`), whatever the row count; no HTTP request | a test on that request |
 | `Summary` run (F14) | 10 queries of ours or fewer, one `wp_mail` call, no HTTP request of ours | job runner test |
 | `CruxWeekly` run (F15) | 2 Google calls at most, 8-second timeout each, none when off, not connected or refused | a test with the lab |
 | Autoloaded options with v0.3 | the six autoloaded values together under 100 bytes | the autoload test |
@@ -811,7 +811,7 @@ Edge cases to test, each with its expected result: a site in a subdirectory (the
 | Pain # / flow # | Test (type, file) | Passes when |
 | --- | --- | --- |
 | F12 | PHPUnit `BucketsTest`, `Collect/RouteTest`, `LifecycleTest` (migration), `SchemaTest`, `StatsTest`, `Admin/ScreenTest`, `CliTest`, `Admin/ExportTest`, `TimelineTest`, `Admin/PageChartTest`, `CompareTest`, `VitalsAssetTest`; Playwright `measure.spec`, `no-identifiers.spec` | every box of F12: the edges and ratings, the 20-sample rule, `b` and `f` above 0, the migration and its second run, five cards and five charts, the 19 columns, the overall rating from three metrics, the size of the script, the message with nine keys and no storage or cookie change |
-| F13, Must never 8 | PHPUnit `StoreTest`, `Admin/ClearTest`, `StatusTest`, `CliTest`; Playwright `clear.spec` | every box of F13: the confirm step, one query, the data that stays, the empty and error answers, the status line from the clear |
+| F13, Must never 8 | PHPUnit `StoreTest`, `Admin/ClearTest`, `StatusTest`, `CliTest`; Playwright `clear.spec` | every box of F13: the confirm step, two queries, the data that stays, the empty and error answers, the status line from the clear |
 | F14, Must never 4 | PHPUnit `SummaryTest`, `Jobs/SummaryTest`, `RestTest`, `StringsTest` | every box of F14: the schedule, one mail a week, the subject and body, the skipped cases, the failure line, 400 and 403; the strings match no word of the Must never 2 pattern |
 | F15, Must never 5 | PHPUnit `Jobs/CruxWeeklyTest`, `Admin/GoogleTabTest`, `RestTest`; the outbound-request logger | every box of F15: 409 while not connected, the schedule, exactly 2 calls, none when off or refused, Disconnect clears it; only `chromeuxreport.googleapis.com` appears |
 | Must never 6 | PHPUnit `Crux/SavedTest` | the key appears in no email, diagnostics or log of v0.3 |
