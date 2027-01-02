@@ -19,6 +19,13 @@ class PrivacyTest extends WP_UnitTestCase {
 
 	const NAME = 'Performant Core Web Vitals Monitor';
 
+	/**
+	 * Queries made while admin_init ran, in the last plugin_entries() call.
+	 *
+	 * @var int
+	 */
+	private int $admin_init_queries = -1;
+
 	public function set_up() {
 		parent::set_up();
 		require_once ABSPATH . 'wp-admin/includes/class-wp-privacy-policy-content.php';
@@ -47,7 +54,9 @@ class PrivacyTest extends WP_UnitTestCase {
 		$saved = $GLOBALS['wp_filter']['admin_init'] ?? null;
 		unset( $GLOBALS['wp_filter']['admin_init'] );
 		add_action( 'admin_init', array( Lifecycle::class, 'privacy_text' ) );
+		$before = $GLOBALS['wpdb']->num_queries;
 		do_action( 'admin_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's own hook.
+		$this->admin_init_queries = $GLOBALS['wpdb']->num_queries - $before;
 		unset( $GLOBALS['wp_filter']['admin_init'] );
 		if ( null !== $saved ) {
 			$GLOBALS['wp_filter']['admin_init'] = $saved; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Puts back the hooks set aside above.
@@ -97,9 +106,13 @@ class PrivacyTest extends WP_UnitTestCase {
 	 * SPEC §10: an admin screen other than ours adds no query. The key option is not autoloaded, so the text
 	 * asks the autoloaded flag instead. Covers the four cases: key absent or saved, consent option off or on.
 	 * The option-on cases also check the consent sentence, so the loop proves that path ran.
+	 *
+	 * Counted while admin_init runs, which is what every admin screen pays for the text. Reading the guide
+	 * afterwards is what core's Privacy Policy Guide screen does: when the site has a policy page, core
+	 * reads and rewrites that page's post meta (5 queries on a fresh WordPress 7.2 site). That depends on
+	 * the test site's policy page, which differs between WordPress test suites, and is not the plugin's.
 	 */
 	public function test_text_costs_no_query_in_any_case(): void {
-		global $wpdb;
 		$sentence = 'Loading times are sent only from pages where the visitor has agreed to be measured.';
 		foreach ( array( false, true ) as $connected ) {
 			foreach ( array( '0', '1' ) as $consent ) {
@@ -109,10 +122,9 @@ class PrivacyTest extends WP_UnitTestCase {
 				update_option( 'perfvitals_wait_consent', $consent, true );
 				wp_cache_flush(); // A new request: only the autoloaded options are cached.
 				wp_load_alloptions( true );
-				$before = $wpdb->num_queries;
-				$text   = implode( ' ', $this->plugin_entries() );
-				$label  = ( $connected ? 'with a key' : 'without a key' ) . ", consent option '$consent'";
-				$this->assertSame( 0, $wpdb->num_queries - $before, $label );
+				$text  = implode( ' ', $this->plugin_entries() );
+				$label = ( $connected ? 'with a key' : 'without a key' ) . ", consent option '$consent'";
+				$this->assertSame( 0, $this->admin_init_queries, $label );
 				if ( '1' === $consent ) {
 					$this->assertStringContainsString( $sentence, $text, $label );
 				}

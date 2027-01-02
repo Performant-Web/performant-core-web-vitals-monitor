@@ -15,6 +15,15 @@ use WP_UnitTestCase;
  */
 class EventsTest extends WP_UnitTestCase {
 
+	/**
+	 * Start from an empty log. Earlier classes commit their options with TRUNCATE or ALTER TABLE, and the
+	 * WordPress 6.8 test suite, unlike the current one, does not put the options table back after each class.
+	 */
+	public function set_up() {
+		parent::set_up();
+		delete_option( Events::OPTION );
+	}
+
 	private function seed( array $entries ): void {
 		update_option( Events::OPTION, wp_json_encode( $entries ), false );
 	}

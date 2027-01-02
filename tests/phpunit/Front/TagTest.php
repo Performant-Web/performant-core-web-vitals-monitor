@@ -90,8 +90,20 @@ class TagTest extends WP_UnitTestCase {
 	 * @return array
 	 */
 	private function config( string $html ): array {
-		$this->assertSame( 1, preg_match( '#<script id="perfvitals-config" type="application/json">(.*?)</script>#s', $html, $m ) );
+		// WordPress 6.8 prints the attributes in the order given (type, id); 7.2 prints id first. Either order is fine.
+		$this->assertSame( 1, preg_match( '#<script(?=[^>]*\sid="perfvitals-config")(?=[^>]*\stype="application/json")[^>]*>(.*?)</script>#s', $html, $m ) );
 		return json_decode( $m[1], true );
+	}
+
+	/**
+	 * Queries WordPress itself makes while printing the footer, none of them ours. Before 7.2, the footer's
+	 * script_concat_settings() reads the can_compress_scripts option once, which the test site does not have,
+	 * so that is one query; 7.2 no longer concatenates scripts and reads nothing.
+	 *
+	 * @return int
+	 */
+	private function core_footer_queries(): int {
+		return version_compare( get_bloginfo( 'version' ), '7.2', '<' ) ? 1 : 0;
 	}
 
 	/**
@@ -108,7 +120,7 @@ class TagTest extends WP_UnitTestCase {
 		do_action( 'wp_footer' );
 		$html = (string) ob_get_clean();
 		$this->assertStringNotContainsString( 'perfvitals', $html );
-		$this->assertSame( $before, $wpdb->num_queries );
+		$this->assertSame( $before + $this->core_footer_queries(), $wpdb->num_queries );
 	}
 
 	/**
@@ -123,7 +135,7 @@ class TagTest extends WP_UnitTestCase {
 		do_action( 'wp_enqueue_scripts' );
 		do_action( 'wp_footer' );
 		$html = (string) ob_get_clean();
-		$this->assertSame( $before, $wpdb->num_queries );
+		$this->assertSame( $before + $this->core_footer_queries(), $wpdb->num_queries );
 
 		$config = $this->config( $html );
 		$this->assertSame( array( 'u', 'k', 't', 's', 'r' ), array_keys( $config ) );
