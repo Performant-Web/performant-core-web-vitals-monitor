@@ -135,7 +135,7 @@ The plugin does the whole job for one site: which pages are slow for real visito
 **Not doing (v1), and why:**
 - **Lab tests** (Lighthouse scores, audits, screenshots): a different job, done by the plugin in §4 and by Google's own tool. Each page row links to PageSpeed Insights.
 - **Fixing pages** (lazy loading, deferring scripts, caching): Must never 10.
-- **Other metrics (TTFB, FCP):** v0.3 (below). **The element behind a slow LCP:** not doing; it needs a record per visit, which Must never 3 rules out. **The element behind a slow INP:** later. The three Core Web Vitals come first, and element detail needs a record per visit, which v0.1 does not keep.
+- **Other metrics (TTFB, FCP):** v0.3 (below). **The element behind a slow LCP:** not doing; it needs a record per visit, which Must never 3 rules out. **The element behind a slow INP:** not doing, as for the LCP element (#222, Mike, 2027-01-02); it needs a record per visit, which Must never 3 rules out.
 - **Breakdowns by country, browser or connection:** they need detail per visit (Must never 3).
 - **Emails and alerts:** v0.3 (below), off until the owner switches them on. **Webhooks:** Pro candidate; not in the free plugin. The screen shows the same information.
 - **Refreshing Google's figures on a schedule:** the site's figures weekly is v0.3 (below), off until the owner switches it on. **For every page on a schedule:** not doing; the per-page key calls and Google's quota of 150 requests a minute make it impractical. v0.1 asks Google when the owner presses a button.
@@ -161,7 +161,7 @@ The plugin does the whole job for one site: which pages are slow for real visito
 | **v0.3** A weekly summary email to the site's admin address, off until the owner switches it on; "got worse" alerts as an option of the same email | yes; the mail holds the site's figures and no visitor data (§6.4) |
 | **v0.3** A weekly refresh of Google's figures for the site (not for every page), off until the owner switches it on | yes; the call is the one §6.5 names, made on the owner's schedule |
 
-Not in v0.3, with the reasons in §7: the element behind a slow LCP, the LCP element of *Total CrUX*, and every page on a schedule. Webhooks are a Pro candidate.
+Not in v0.3, with the reasons in §7: the element behind a slow LCP, the element behind a slow INP, the LCP element of *Total CrUX*, and every page on a schedule. Webhooks are a Pro candidate.
 
 ## 8. User flows and acceptance criteria
 
