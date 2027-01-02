@@ -58,7 +58,7 @@ class CliTest extends WP_UnitTestCase {
 	 * @return array<int,array<int,string|null>>
 	 */
 	private function csv(): array {
-		return array_map( 'str_getcsv', explode( "\n", implode( "\n", \WP_CLI::$lines ) ) );
+		return array_map( static fn( $line ) => str_getcsv( $line, ',', '"', '' ), explode( "\n", implode( "\n", \WP_CLI::$lines ) ) );
 	}
 
 	/**

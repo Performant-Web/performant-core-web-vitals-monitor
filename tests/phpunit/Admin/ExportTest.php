@@ -43,7 +43,7 @@ class ExportTest extends WP_UnitTestCase {
 	 * @return array<int,array<int,string|null>>
 	 */
 	private function parse( string $text ): array {
-		return array_map( 'str_getcsv', explode( "\n", trim( $text ) ) );
+		return array_map( static fn( $line ) => str_getcsv( $line, ',', '"', '' ), explode( "\n", trim( $text ) ) );
 	}
 
 	/**

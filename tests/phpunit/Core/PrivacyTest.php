@@ -41,8 +41,7 @@ class PrivacyTest extends WP_UnitTestCase {
 	 * @return string[] The policy text of each entry named after the plugin.
 	 */
 	private function plugin_entries(): array {
-		$list = new ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' );
-		$list->setAccessible( true ); // phpcs:ignore PHPCompatibility.FunctionUse.RemovedFunctions -- Needed on PHP below 8.1.
+		$list = perfvitals_accessible( new ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' ) );
 		$list->setValue( null, array() );
 
 		$saved = $GLOBALS['wp_filter']['admin_init'] ?? null;
